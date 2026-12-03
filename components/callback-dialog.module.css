@@ -25,7 +25,22 @@
   background: var(--milk);
   box-shadow: none;
 }
-.close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: transparent; color: var(--text-body); cursor: pointer; transition: background .2s, color .2s; }
+
+/* Fade the sheet and the backdrop without moving or scaling the form text. */
+.dialog[data-closing] .panel, .dialog[data-closing]::backdrop { opacity: 0; }
+.dialog[data-closing] .panel { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .dialog .panel, .dialog::backdrop { transition: opacity 270ms cubic-bezier(.22, 1, .36, 1); }
+  .dialog[data-closing] .panel, .dialog[data-closing]::backdrop {
+    transition-duration: 190ms;
+    transition-timing-function: cubic-bezier(.4, 0, .8, .36);
+  }
+  @starting-style {
+    .dialog[open]:not([data-closing]) .panel, .dialog[open]:not([data-closing])::backdrop { opacity: 0; }
+  }
+}
+
+.close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: transparent; color: var(--text-body); cursor: pointer; transition: background-color var(--light-control-hover), color var(--light-control-hover); }
 .close:hover { background: var(--surface-muted); color: var(--ink); }
 .close:disabled { color: var(--text-muted); background: var(--surface-muted); cursor: wait; }
 .eyebrow { padding-right: 32px; }
@@ -38,7 +53,8 @@
 .fieldControl[type="date"] { width: auto; justify-self: stretch; }
 .fieldControl:hover { border: 0; }
 .dialog :is(button, input, select, summary):focus-visible { outline: none; background: var(--ink); color: var(--milk); text-decoration: none; text-underline-offset: 4px; }
-.dialog button:focus-visible { background: var(--action); color: var(--milk); }
+.dialog button:focus-visible { outline: 2px solid var(--action-focus); outline-offset: 3px; }
+.dialog .submit:focus-visible { background: var(--dark-hover); color: var(--milk); }
 /* Focus changes the field fill without adding an outline or shifting text. */
 .dialog .fieldControl:focus,
 .dialog .fieldControl:focus-visible { border: 0; padding: 13px 14px; outline: none; box-shadow: none; background: var(--surface-selected); color: var(--ink); text-decoration: none; }

@@ -1,8 +1,8 @@
 "use client";
 
 import { AnimatedDetails } from "./animated-details";
-import { motion } from "framer-motion";
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -11,7 +11,7 @@ import {
   type FormEvent,
   type MouseEvent,
 } from "react";
-import { useMarketingReducedMotion, useScrollReveal } from "./marketing-ui";
+import { useScrollReveal } from "./marketing-ui";
 import { UiIcon } from "./ui-icon";
 import { AnimatedSelect } from "./animated-select";
 import ui from "./marketing.module.css";
@@ -45,7 +45,9 @@ type CallbackDialogProps = {
 export function CallbackDialog({ onClose, open, calculation, projectEstimate, chooseSpecialist = false }: CallbackDialogProps) {
   const { snapshot, updateSnapshot } = usePricing();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const closeAttempt = useRef<symbol | null>(null);
   const submittingRef = useRef(false);
   const titleId = useId();
   const descriptionId = useId();
@@ -53,13 +55,13 @@ export function CallbackDialog({ onClose, open, calculation, projectEstimate, ch
   const scheduleHintId = useId();
   const timeId = useId();
   const scheduleErrorId = useId();
-  const reduced = useMarketingReducedMotion();
+  const [present, setPresent] = useState(false);
   const [scheduleNow, setScheduleNow] = useState<Date | null>(null);
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const formRef = useScrollReveal<HTMLFormElement>({
-    active: open && !submitted, motion: "lift", blur: false, sequence: true, animateOnMount: true,
+    active: (open || present) && !submitted, motion: "lift", blur: false, sequence: true, animateOnMount: true,
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -90,11 +92,40 @@ export function CallbackDialog({ onClose, open, calculation, projectEstimate, ch
     items: projectSummary.estimate.items.map((item) => ({ name: item.title, price: formatPrice(item.total) })),
   } : null;
 
+  const beginClose = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!dialog?.open || closeAttempt.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      dialog.close();
+      return;
+    }
+
+    const attempt = Symbol();
+    closeAttempt.current = attempt;
+    dialog.setAttribute("data-closing", "");
+
+    const finish = () => {
+      if (closeAttempt.current === attempt && dialog.open) dialog.close();
+    };
+    const fade = panelRef.current?.getAnimations?.().find(animation =>
+      "transitionProperty" in animation && animation.transitionProperty === "opacity");
+    // Keep the backdrop, focus trap and contents in the top layer until they fade.
+    if (fade) void fade.finished.then(finish, finish);
+    else finish();
+  }, []);
+
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (open && !dialog.open) {
+    if (!open) {
+      beginClose();
+      return;
+    }
+
+    closeAttempt.current = null;
+    dialog.removeAttribute("data-closing");
+    if (!dialog.open) {
       const now = new Date();
       const nextSlot = getNextCallbackSlot(now);
 
@@ -109,21 +140,20 @@ export function CallbackDialog({ onClose, open, calculation, projectEstimate, ch
       setSelectedDate(nextSlot.date);
       setSelectedTime(nextSlot.time);
       dialog.showModal();
+      setPresent(true);
       const frame = window.requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
       return () => window.cancelAnimationFrame(frame);
     }
-
-    if (!open && dialog.open) dialog.close();
-  }, [open, chooseSpecialist]);
+  }, [open, chooseSpecialist, beginClose]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!present) return;
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     return () => {
       document.documentElement.style.overflow = previousOverflow;
     };
-  }, [open]);
+  }, [present]);
 
   useEffect(() => {
     if (!open || !submitted) return;
@@ -132,7 +162,14 @@ export function CallbackDialog({ onClose, open, calculation, projectEstimate, ch
   }, [open, submitted]);
 
   const closeDialog = () => {
-    if (!submittingRef.current) dialogRef.current?.close();
+    if (!submittingRef.current) beginClose();
+  };
+
+  const handleNativeClose = () => {
+    if (dialogRef.current?.open) return;
+    closeAttempt.current = null;
+    setPresent(false);
+    onClose();
   };
 
   const handleBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
@@ -141,8 +178,8 @@ export function CallbackDialog({ onClose, open, calculation, projectEstimate, ch
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (closeAttempt.current || submittingRef.current) return;
     if (IS_REVIEW_DEMO) { setSubmitError(DEMO_FORM_NOTICE); return; }
-    if (submittingRef.current) return;
     if (!specialist) {
       setSubmitError("Выберите, с кем хотите поговорить.");
       return;
@@ -238,16 +275,11 @@ export function CallbackDialog({ onClose, open, calculation, projectEstimate, ch
         closeDialog();
       }}
       onClick={handleBackdropClick}
-      onClose={onClose}
+      onClose={handleNativeClose}
       ref={dialogRef}
     >
-      {open ? (
-        <motion.div
-          animate={{ opacity: 1 }}
-          className={styles.panel}
-          initial={reduced ? false : { opacity: 0 }}
-          transition={{ duration: reduced ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
-        >
+      {open || present ? (
+        <div className={styles.panel} ref={panelRef}>
           <button
             aria-label="Закрыть окно"
             data-button-reveal="off"
@@ -491,7 +523,7 @@ export function CallbackDialog({ onClose, open, calculation, projectEstimate, ch
               </button>
             </form>
           )}
-        </motion.div>
+        </div>
       ) : null}
     </dialog>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { SiteLogoMark } from "./site-logo-mark";
 import styles from "./site-footer.module.css";
 import { ArrowRight, SectionReveal } from "./marketing-ui";
@@ -8,14 +9,30 @@ import { SITE_CONTACTS } from "@/lib/site-contacts";
 import { HOME_NAVIGATION, PRODUCT_NAVIGATION } from "@/lib/site-navigation";
 
 export function SiteFooter() {
+  const wordmark = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    const link = wordmark.current;
+    if (!link || typeof IntersectionObserver !== "function") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio >= .6) {
+        link.dataset.wordmarkEntrance = "entering";
+      } else if (entry.intersectionRatio < .15) {
+        delete link.dataset.wordmarkEntrance;
+      }
+    }, { threshold: [.15, .6] });
+    observer.observe(link);
+    return () => {
+      observer.disconnect();
+      delete link.dataset.wordmarkEntrance;
+    };
+  }, []);
+
   return (
     <footer className={styles.footer} data-header-surface="dark">
       <div className={styles.reveal}>
       <SectionReveal className={styles.inner} rows>
         <div className={styles.brand}>
-          <Link className={styles.logo} href="/" aria-label="Posadmin — на главную">
-            <SiteLogoMark className="h-[30px] w-auto" withDot />
-          </Link>
           <p className={styles.tagline}>Технологии работают.<br />Вы занимаетесь своим делом.</p>
           <p className={styles.caption}>Автоматизация, сопровождение<br />и развитие ресторанного бизнеса.</p>
         </div>
@@ -44,6 +61,11 @@ export function SiteFooter() {
         <Link className={styles.locations} href="/contacts">Люберцы <span aria-hidden="true">·</span> Новороссийск</Link>
       </div>
       </div>
+      <Link ref={wordmark} className={styles.wordmark} href="/" aria-label="Posadmin — на главную">
+        <span className={styles.wordmarkMask}>
+          <SiteLogoMark className={styles.wordmarkSvg} grain />
+        </span>
+      </Link>
     </footer>
   );
 }

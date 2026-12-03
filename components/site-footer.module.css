@@ -3,7 +3,7 @@
   position: relative;
   isolation: isolate;
   overflow: clip;
-  padding: 64px var(--page-gutter) 24px;
+  padding: 64px var(--page-gutter) 0;
   border-radius: 0;
   background: var(--ink);
   color: var(--milk);
@@ -13,8 +13,7 @@
 .reveal { position: relative; }
 .inner { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(110px, .65fr) minmax(130px, .8fr) minmax(240px, 1.1fr); gap: 40px; max-width: var(--content-max); margin-inline: auto; padding-bottom: 60px; }
 .brand, .column { min-width: 0; }
-.logo { display: inline-flex; align-items: center; min-height: 44px; color: var(--milk); }
-.tagline { margin-top: 20px; font-size: 18px; line-height: 1.55; font-weight: 400; letter-spacing: -.1px; }
+.tagline { margin-top: 8px; font-size: 18px; line-height: 1.55; font-weight: 400; letter-spacing: -.1px; }
 .caption { margin-top: 16px; color: var(--footer-muted); font-size: 14px; line-height: 1.7; }
 .column h2 { min-height: 44px; display: flex; align-items: center; color: var(--footer-muted); font-size: 14px; font-weight: 400; letter-spacing: 0; }
 .column ul { display: grid; gap: 0; margin-top: 12px; }
@@ -24,8 +23,8 @@
 .productLink svg { width: 14px; height: 14px; color: var(--footer-muted); }
 .phone { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; font-size: clamp(21px, 1.8vw, 25px); line-height: 1.3; font-weight: 400; white-space: nowrap; font-variant-numeric: lining-nums; }
 .hours { margin-top: 7px; max-width: 235px; color: var(--footer-muted); font-size: 14px; line-height: 1.6; }
-.telegram { display: inline-flex; align-items: center; justify-content: space-between; gap: 22px; min-height: 48px; margin-top: 24px; padding: 12px 20px; border-radius: var(--control-radius); background: var(--action); color: var(--milk); font-size: 14px; line-height: 1.5; transition: background .2s, color .2s; }
-.contact .telegram:hover { background: var(--milk); color: var(--ink); text-decoration: none; }
+.telegram { display: inline-flex; align-items: center; justify-content: space-between; gap: 22px; min-height: 48px; margin-top: 24px; padding: 12px 20px; border-radius: var(--control-radius); background: var(--ink); color: var(--milk); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .38); font-size: 14px; line-height: 1.5; transition: background .2s, color .2s; }
+.contact .telegram:is(:hover, :active) { background: var(--dark-hover); text-decoration: none; }
 .support { margin-top: 14px; color: var(--footer-muted); font-size: 14px; line-height: 1.6; }
 .bottom { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 32px; max-width: var(--content-max); margin-inline: auto; padding-top: 20px; color: var(--footer-muted); font-size: 14px; line-height: 1.6; }
 .locations { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
@@ -34,7 +33,58 @@
 .top:hover > span:last-child { background: var(--blue); color: var(--milk); }
 .footer .reveal a:focus-visible { outline: none; text-decoration: none; background: var(--milk); color: var(--ink); }
 .footer .reveal a:focus-visible svg { color: inherit; }
-.footer .reveal .telegram:focus-visible { background: var(--milk); color: var(--ink); }
+.footer .reveal .telegram:focus-visible { background: var(--dark-hover); color: var(--milk); }
+
+.wordmark {
+  display: grid;
+  align-items: end;
+  max-width: var(--content-max);
+  min-height: 44px;
+  margin: clamp(24px, 5vw, 64px) auto 0;
+  color: #48494D;
+}
+.wordmarkMask, .wordmarkSvg { display: block; width: 100%; }
+.wordmarkMask { min-height: 0; aspect-ratio: 94.7954 / 9.85; padding-top: 1.2%; overflow: clip; }
+.wordmarkSvg { height: auto; }
+.wordmarkSvg path { --letter-index: 0; fill: currentColor; }
+/* The SVG paths are stored in right-to-left order. */
+.wordmarkSvg path:nth-last-child(2) { --letter-index: 1; }
+.wordmarkSvg path:nth-last-child(3) { --letter-index: 2; }
+.wordmarkSvg path:nth-last-child(4) { --letter-index: 3; }
+.wordmarkSvg path:nth-last-child(5) { --letter-index: 4; }
+.wordmarkSvg path:nth-last-child(6) { --letter-index: 5; }
+.wordmarkSvg path:nth-last-child(7) { --letter-index: 6; }
+.wordmarkSvg path:nth-last-child(8) { --letter-index: 7; }
+.wordmark:focus-visible { color: var(--milk); outline: 2px solid currentColor; outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .wordmarkSvg path { pointer-events: bounding-box; }
+  .wordmarkSvg path:hover { fill: var(--milk); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wordmarkSvg path { transition: fill 540ms ease-out; }
+  .wordmark[data-wordmark-entrance="entering"] .wordmarkSvg > g {
+    animation: wordmark-grain 275ms step-end 3;
+  }
+  .wordmark[data-wordmark-entrance="entering"] .wordmarkSvg path {
+    animation: wordmark-light-sweep 350ms ease-out calc(var(--letter-index) * 68ms);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .wordmark .wordmarkSvg > g:has(path:hover) {
+      animation: wordmark-grain 275ms step-end infinite;
+    }
+    .wordmarkSvg path:hover { transition-duration: 105ms; }
+  }
+}
+@keyframes wordmark-light-sweep {
+  0%, 100% { color: inherit; }
+  27% { color: var(--milk); }
+}
+@keyframes wordmark-grain {
+  0%, 100% { filter: var(--grain-frame-0); }
+  25% { filter: var(--grain-frame-1); }
+  50% { filter: var(--grain-frame-2); }
+  75% { filter: var(--grain-frame-3); }
+}
 @media (max-width: 1100px) {
   .inner { gap: 30px; grid-template-columns: minmax(0, 1.3fr) minmax(100px, .65fr) minmax(115px, .8fr) minmax(225px, 1.1fr); }
   .tagline { font-size: 16px; }
@@ -50,7 +100,7 @@
   .inner { grid-template-columns: 1fr 1fr; gap: 28px 20px; padding-bottom: 32px; }
   .brand { grid-column: 1 / -1; }
   .contact { grid-column: 1 / -1; grid-row: auto; padding-top: 20px; }
-  .tagline { font-size: 19px; margin-top: 16px; }
+  .tagline { font-size: 19px; margin-top: 0; }
   .caption { margin-top: 12px; max-width: 280px; }
   .column ul { margin-top: 4px; }
   .phone { font-size: 27px; margin-top: 4px; }

@@ -1,0 +1,52 @@
+.stage {
+  --product-preview-shadow: none;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.stage, .content {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.content {
+  position: relative;
+  container: product-demo / size;
+}
+
+.cursor {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  display: block;
+  width: clamp(17px, 5.5cqw, 28px);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.cursor svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 1px 1px rgb(29 29 31 / 17%)) drop-shadow(0 3px 4px rgb(29 29 31 / 17%));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cursor[data-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    top: 10%;
+    left: 14%;
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1.5px solid var(--action);
+    border-radius: 50%;
+    animation: demo-cursor-press 420ms ease-out both;
+  }
+}
+@keyframes demo-cursor-press {
+  from { transform: translate(-50%, -50%) scale(.4); opacity: .85; }
+  to { transform: translate(-50%, -50%) scale(1.25); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .cursor { display: none; } }

@@ -17,6 +17,9 @@ type ContentProps = {
   "data-answer-link"?: string;
 };
 const closePanel = new WeakMap<HTMLDetailsElement, () => void>();
+const openDuration = 400;
+const closeDuration = 370;
+const heightEasing = "cubic-bezier(.36,0,.64,1)";
 
 export function closeAnimatedDetails(details: HTMLDetailsElement) {
   const close = closePanel.get(details);
@@ -49,6 +52,10 @@ function numberLines(body: HTMLElement) {
   }
 }
 
+function layoutHeight(node: HTMLElement) {
+  return Number.parseFloat(getComputedStyle(node).height) || 0;
+}
+
 /** Animated on activation; native details and their form contents work before hydration. */
 export function AnimatedDetails({ ref, children, keepStartVisible = false, clipClassName, bodyClassName, name, ...props }: Props) {
   const element = useRef<HTMLDetailsElement>(null);
@@ -70,8 +77,9 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
       expansion = fade = null;
     }
     function move(open: boolean) {
-      const from = details.open ? clip.offsetHeight : 0;
+      const from = details.open ? layoutHeight(clip) : 0;
       const opacity = getComputedStyle(body).opacity;
+      const restoreAnswer = open && details.dataset.answerMotion === "closing" && details.hasAttribute("data-answer-lines");
       stop();
       readingScroll?.cancel();
       readingScroll = open && keepStartVisible ? prepareDisclosureScroll(details, body) : undefined;
@@ -83,7 +91,7 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
           details.setAttribute("name", name);
         }
         details.open = true;
-        delete details.dataset.answerLines;
+        if (!restoreAnswer) delete details.dataset.answerLines;
       } else if (name) {
         // Keep the outgoing content rendered while its exclusive sibling opens.
         details.removeAttribute("name");
@@ -94,7 +102,7 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
       const finish = (animateLines: boolean) => {
         stop();
         if (open) {
-          if (animateLines && !preference.matches) {
+          if (animateLines && !restoreAnswer && !preference.matches) {
             numberLines(body);
             details.dataset.answerLines = "";
           }
@@ -105,19 +113,24 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
         }
         delete details.dataset.answerMotion;
         clip.inert = false;
-        readingScroll?.afterOpen();
       };
+      readingScroll?.whileOpening(openDuration);
       if (preference.matches || typeof clip.animate !== "function") { finish(false); return; }
-      const duration = open ? 320 : 230;
-      const frames = () => [{ height: from + "px" }, { height: (open ? body.offsetHeight : 0) + "px" }];
-      expansion = clip.animate(frames(), { duration, easing: "cubic-bezier(.25,.65,.3,1)", fill: "both" });
+      const duration = open ? openDuration : closeDuration;
+      let target = open ? layoutHeight(body) : 0;
+      const frames = () => [{ height: `${from}px` }, { height: `${target}px` }];
+      expansion = clip.animate(frames(), { duration, easing: heightEasing, fill: "both" });
       const current = expansion;
       expansion.onfinish = () => { if (expansion === current) finish(true); };
       if (!open) fade = body.animate([{ opacity }, { opacity: 0 }], { duration, fill: "both" });
+      else if (restoreAnswer) fade = body.animate([{ opacity }, { opacity: 1 }], { duration, easing: heightEasing, fill: "both" });
       if (open && typeof ResizeObserver === "function") {
         // The admin history and form validation can change the content during expansion.
         resize = new ResizeObserver(() => {
-          if (current === expansion) (current.effect as KeyframeEffect).setKeyframes(frames());
+          const height = layoutHeight(body);
+          if (current !== expansion || height === target) return;
+          target = height;
+          (current.effect as KeyframeEffect).setKeyframes(frames());
         });
         resize.observe(body);
       }

@@ -32,21 +32,21 @@ const additionalModules = ["menu-and-dictionaries", "onsite-hardware-support"];
 const allModuleIds = ["remote-technical-support", ...additionalModules];
 
 test("defaults match all four workbook tariffs throughout the internal workplace range", () => {
-  const firstSixPrices = [
-    [5_000, 6_000, 7_000, 8_000, 8_500, 9_000],
-    [3_000, 3_500, 4_000, 5_000, 6_000, 7_000],
-    [3_000, 4_000, 5_000, 5_500, 6_000, 6_500],
-    [4_000, 5_000, 6_000, 6_500, 7_000, 7_500],
+  const firstSevenPrices = [
+    [5_000, 6_000, 7_000, 8_000, 8_500, 9_000, 9_500],
+    [3_000, 4_000, 4_500, 5_000, 5_500, 6_000, 6_500],
+    [3_000, 4_000, 4_500, 5_000, 5_500, 6_000, 6_500],
+    [4_000, 5_000, 6_000, 7_000, 8_000, 9_000, 10_000],
   ];
   for (let count = 1; count <= 10_000; count++) {
-    const [base, menu, onsite, it] = firstSixPrices.map((prices) => count <= 6 ? prices[count - 1] : prices[5] + (count - 6) * 500);
+    const [base, menu, onsite, it] = firstSevenPrices.map((prices) => count <= 7 ? prices[count - 1] : prices[6] + (count - 7) * 500);
     assert.deepEqual(allModuleIds.map((id) => getRkeeperModulePrice(count, DEFAULT_PRICING, id)), [base, menu, onsite]);
     assert.equal(getRkeeperModulePrice(count), base);
     assert.equal(getItAdministrationModulePrice(count), it);
     assert.equal(calculateRkeeperPricing(count, additionalModules, "moscow").monthlyTotal, base + menu + onsite);
     assert.equal(calculateItAdministrationPricing(count, ["system-administration"]).monthlyTotal, it);
   }
-  for (const [count, workbookTotal] of [[10, 38_000], [20, 58_000]]) {
+  for (const [count, workbookTotal] of [[6, 30_000], [7, 32_500], [10, 38_500], [20, 58_500]]) {
     const rkeeper = calculateRkeeperPricing(count, additionalModules, "moscow");
     const it = calculateItAdministrationPricing(count, ["system-administration"]);
     assert.equal(rkeeper.monthlyTotal + it.monthlyTotal, workbookTotal);

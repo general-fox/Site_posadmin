@@ -20,16 +20,16 @@ export type PricingConfig = {
 
 export const PRICING_VALIDITY_YEAR = "2027";
 
-// Calculator cells C5:C8 on the «Тарифы r_keeper 2026» sheet of the 24.11.2026 workbook.
+// Calculator cells C5:C8 on the «Тарифы r_keeper 2026» sheet of the 03.12.2026 workbook.
 export const DEFAULT_PRICING = {
   rkeeper: {
     base: { firstSix: [5_000, 6_000, 7_000, 8_000, 8_500, 9_000], fromSeven: 9_500, extraWorkplace: 500 },
-    menu: { firstSix: [3_000, 3_500, 4_000, 5_000, 6_000, 7_000], fromSeven: 7_500, extraWorkplace: 500 },
-    onsite: { firstSix: [3_000, 4_000, 5_000, 5_500, 6_000, 6_500], fromSeven: 7_000, extraWorkplace: 500 },
+    menu: { firstSix: [3_000, 4_000, 4_500, 5_000, 5_500, 6_000], fromSeven: 6_500, extraWorkplace: 500 },
+    onsite: { firstSix: [3_000, 4_000, 4_500, 5_000, 5_500, 6_000], fromSeven: 6_500, extraWorkplace: 500 },
   },
   itAdministration: {
-    firstSix: [4_000, 5_000, 6_000, 6_500, 7_000, 7_500],
-    fromSeven: 8_000,
+    firstSix: [4_000, 5_000, 6_000, 7_000, 8_000, 9_000],
+    fromSeven: 10_000,
     extraWorkplace: 500,
   },
 } satisfies PricingConfig;

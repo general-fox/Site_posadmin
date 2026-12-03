@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1024">
+  <!-- Follow the right bezel down to the fold, then round the foot of the narrow rear cover. -->
+  <mask id="frame" maskUnits="userSpaceOnUse" x="0" y="0" width="1536" height="1024">
+    <path fill="white" d="
+      M0 0H1536V450H1371.5L1314 686
+      Q1312 695 1312 712L1305 853Q1304 884 1282 889Q1274 891 1264 891
+      V981.2L0 877.6Z"/>
+    <path stroke="black" stroke-width="4" stroke-linejoin="round" d="
+      M312 99 769 75Q773 76 775 82Q777 87 783 87L816 85Q825 85 830 79Q834 74 841 72
+      L1391 43Q1414 42 1408 65L1212 894Q1205 925 1186 921L65 843Q43 842 51 820
+      L279 123Q287 100 312 99Z"/>
+  </mask>
+  <rect width="1536" height="1024" fill="white" mask="url(#frame)"/>
+</svg>

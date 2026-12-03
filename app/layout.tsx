@@ -11,7 +11,7 @@ import {
   websiteJsonLd,
 } from "@/lib/seo";
 import "./globals.css";
-import { IS_REVIEW_DEMO } from "@/lib/demo-mode";
+import { SEARCH_INDEXING_ENABLED } from "@/lib/seo-policy";
 
 const inter = localFont({
   src: "../public/fonts/inter/Inter-Variable.ttf",
@@ -29,11 +29,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "Posadmin",
   robots: {
-    index: !IS_REVIEW_DEMO,
-    follow: !IS_REVIEW_DEMO,
+    index: SEARCH_INDEXING_ENABLED,
+    follow: SEARCH_INDEXING_ENABLED,
     googleBot: {
-      index: !IS_REVIEW_DEMO,
-      follow: !IS_REVIEW_DEMO,
+      index: SEARCH_INDEXING_ENABLED,
+      follow: SEARCH_INDEXING_ENABLED,
       "max-image-preview": "large",
       "max-snippet": -1,
       "max-video-preview": -1,

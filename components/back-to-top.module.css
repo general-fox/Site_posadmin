@@ -37,8 +37,7 @@
 
 @media (hover: hover) {
   .button:hover {
-    background: var(--surface-selected);
-    color: var(--ink);
+    background: var(--dark-hover);
   }
 }
 
@@ -47,9 +46,9 @@
 }
 
 .button:focus-visible {
-  outline: none;
-  background: var(--surface-selected);
-  color: var(--ink);
+  outline: 2px solid var(--action-focus);
+  outline-offset: 3px;
+  background: var(--dark-hover);
 }
 
 :global(body:has(dialog[open])) .button {

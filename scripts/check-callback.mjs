@@ -83,9 +83,9 @@ test("stale price revisions require review before any delivery", async () => {
 
 test("calculator selections preserve selected services, city and recompute every price", () => {
   const result = getCalculationSummary({ ...selection, monthlyTotal: 1, modules: [{ name: "<b>forged</b>", monthlyPrice: 1 }] });
-  assert.equal(result.monthlyTotal, 12_000);
+  assert.equal(result.monthlyTotal, 11_500);
   assert.equal(result.locationLabel, "Москва");
-  assert.deepEqual(result.modules.map((item) => item.monthlyPrice), [7_000, 5_000]);
+  assert.deepEqual(result.modules.map((item) => item.monthlyPrice), [7_000, 4_500]);
   assert.deepEqual(result.selection, selection);
   assert.equal(getCalculationSummary({ product: "it_administration", workplaceCount: 3, selectedModules: ["system-administration"] }).monthlyTotal, 6_000);
 });
@@ -288,7 +288,7 @@ test("callback route attaches recalculated context and accepts generic callbacks
   const message = deliveries.at(-1).text;
   assert.match(message, /Москва/);
   assert.match(message, /Рабочих мест:<\/b> 3/);
-  assert.match(message, /12\s000 ₽\/мес\./);
+  assert.match(message, /11\s500 ₽\/мес\./);
   assert.match(message, /МСК/);
   assert.match(message, /\+79991234567/);
   assert.match(message, /Специалист:<\/b> менеджер/);

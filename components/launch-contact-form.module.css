@@ -51,6 +51,7 @@
   cursor: pointer;
   font-size: 14px;
   line-height: 1.4;
+  transition: background-color var(--light-control-hover);
 }
 
 .channel input {
@@ -133,6 +134,7 @@
   font-size: 14px;
   list-style: none;
   cursor: pointer;
+  transition: background-color var(--light-control-hover);
 }
 
 .comment summary::-webkit-details-marker {
@@ -165,6 +167,8 @@
   line-height: 1.5;
 }
 
+.scopeSlot { min-width: 0; }
+
 .scope {
   container-type: inline-size;
   min-width: 0;
@@ -172,6 +176,8 @@
   border-radius: 16px;
   background: var(--milk);
 }
+
+.scopeReserve { display: none; }
 
 .scope h4 {
   font-size: 16px;
@@ -287,7 +293,7 @@
   margin-top: 16px;
   padding: 16px;
   border-radius: 16px;
-  background: var(--surface-soft);
+  background: var(--neutral-surface-right);
 }
 
 .success strong {
@@ -323,7 +329,11 @@
 @media (min-width: 768px) {
   .section,
   .form { display: flex; flex: 1; flex-direction: column; }
-  .form .actions { margin-top: auto; }
+  .consentField { margin-top: auto; }
+  .scopeSlot { display: grid; }
+  .scopeSlot > .scope { grid-area: 1 / 1; align-self: start; }
+  /* Match the intrinsic height of the expanded card while keeping the visible card compact. */
+  .scopeReserve { display: block; visibility: hidden; }
 }
 
 @media (max-width: 374px) {

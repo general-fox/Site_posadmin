@@ -21,7 +21,7 @@ function readingNudge(details: HTMLDetailsElement, body: HTMLElement) {
   return Math.max(0, Math.min(readingEnd + 12 - bottom, 96, summaryTop - top - 8, remaining));
 }
 
-/** Track intent from the activating click through expansion and any short scroll. */
+/** Track intent from the activating click and keep any short scroll within the expansion. */
 export function prepareDisclosureScroll(details: HTMLDetailsElement, body: HTMLElement) {
   const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
   if (preference.matches || details.closest("dialog")) return;
@@ -43,7 +43,7 @@ export function prepareDisclosureScroll(details: HTMLDetailsElement, body: HTMLE
   }, options);
   preference.addEventListener("change", cancel, options);
 
-  function afterOpen() {
+  function whileOpening(duration: number) {
     if (controller.signal.aborted) return;
     const distance = readingNudge(details, body);
     if (distance < 2 || Math.abs(window.scrollY - origin) > 1) { cancel(); return; }
@@ -51,15 +51,20 @@ export function prepareDisclosureScroll(details: HTMLDetailsElement, body: HTMLE
     const step = (now: number) => {
       if (controller.signal.aborted) return;
       if (Math.abs(window.scrollY - lastY) > 1) { cancel(); return; }
-      const progress = Math.min(1, Math.max(0, (now - start) / 300));
+      const progress = Math.min(1, Math.max(0, (now - start) / duration));
       const eased = (1 - Math.cos(Math.PI * progress)) / 2;
-      lastY = origin + distance * eased;
-      window.scrollTo({ top: lastY, behavior: "instant" });
-      lastY = window.scrollY;
+      const y = window.scrollY;
+      // When another answer above is closing, the newly selected summary rises on its own.
+      const next = Math.min(origin + distance * eased, y + readingNudge(details, body));
+      if (next > y) {
+        lastY = next;
+        window.scrollTo({ top: next, behavior: "instant" });
+        lastY = window.scrollY;
+      }
       if (progress < 1) frame = requestAnimationFrame(step);
       else cancel();
     };
     frame = requestAnimationFrame(step);
   }
-  return { afterOpen, cancel };
+  return { whileOpening, cancel };
 }

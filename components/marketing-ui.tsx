@@ -12,13 +12,14 @@ export function useMarketingReducedMotion() {
 type ScrollRevealOptions = {
   delay?: number;
   rows?: boolean;
-  sequence?: boolean;
-  // Media opts in explicitly; large card surfaces stay sharp by default.
+  sequence?: boolean | ((root: HTMLElement) => HTMLElement[]);
+  // Text can sharpen in place. Media opts into blur explicitly.
   blur?: boolean | "media";
   motion?: "fade" | "lift" | "scale";
   after?: RefObject<HTMLElement | null>;
   active?: boolean;
   animateOnMount?: boolean;
+  replay?: boolean;
 };
 
 type TextProps = {
@@ -65,10 +66,10 @@ function prepareHeadings(children: ReactNode): ReactNode {
   });
 }
 
-/** One-shot entrances. Resize, reverse scroll and surface touches never restart them. */
+/** Viewport entrances. Ordered rows can rearm after scrolling completely above them. */
 export function useScrollReveal<T extends HTMLElement>({
   delay = 0, rows = false, sequence = false, blur = true, motion = "fade",
-  after, active = true, animateOnMount = false,
+  after, active = true, animateOnMount = false, replay = false,
 }: ScrollRevealOptions = {}) {
   const ref = useRef<T>(null);
   const revealed = useRef(new WeakSet<HTMLElement>());
@@ -92,12 +93,13 @@ export function useScrollReveal<T extends HTMLElement>({
     const duration = readTime("--entrance-fade-duration", 700);
     const stagger = readTime("--entrance-fade-stagger", 90);
     const distance = readNumber("--entrance-distance", window.innerWidth < 768 ? 8 : 10);
-    const textDuration = readTime("--entrance-text-duration", 800);
+    const textDuration = readTime("--entrance-text-duration", 900);
     const wordStagger = readTime("--entrance-word-stagger", 90);
     const lineStagger = readTime("--entrance-line-stagger", 100);
-    const textDistance = readNumber("--entrance-text-distance", window.innerWidth < 768 ? 8 : 12);
-    const blurRadius = rootStyle.getPropertyValue("--entrance-text-blur").trim() || "5px";
+    const blurRadius = rootStyle.getPropertyValue("--entrance-blur").trim() || "1.5px";
+    const textBlurRadius = rootStyle.getPropertyValue("--entrance-text-blur").trim() || "7px";
     const easing = rootStyle.getPropertyValue("--entrance-fade-ease").trim() || "cubic-bezier(.22, .61, .36, 1)";
+    const textEasing = rootStyle.getPropertyValue("--entrance-text-ease").trim() || easing;
     const advance = readNumber("--entrance-advance", 48);
     const baseDelay = Math.max(0, delay * 1000 + readTime("--entrance-delay", 0));
     const preceding = after?.current;
@@ -115,17 +117,21 @@ export function useScrollReveal<T extends HTMLElement>({
     };
     const children = Array.from(element.children).filter((child): child is HTMLElement => child instanceof HTMLElement);
     const surface = rootStyle.backgroundColor !== "rgba(0, 0, 0, 0)" || Number.parseFloat(rootStyle.borderTopWidth) > 0;
-    if (sequence) {
+    const orderedTargets = typeof sequence === "function" ? sequence : null;
+    if (orderedTargets) {
+      targets.push(...orderedTargets(element));
+    } else if (sequence) {
       const marked = Array.from(element.querySelectorAll<HTMLElement>("[data-reveal-item], [data-stage-entry]"));
       targets.push(...marked.filter((node) => !node.closest("[inert]") && !marked.some((parent) => parent !== node && parent.contains(node))));
     } else if (motion !== "fade" || rows) targets.push(...(rows ? children : [element]));
     else if (element.matches("h1,h2,h3,h4,h5,h6,p") || surface || children.length === 0) collect(element);
     else children.forEach((child) => collect(child));
 
-    type Unit = { node: HTMLElement; opacity: string; filter: string; translate: string; word: number; text: boolean; control: boolean };
+    type Unit = { node: HTMLElement; opacity: string; filter: string; translate: string; word: number; moves: boolean };
     type Group = {
       anchor: HTMLElement;
       units: Unit[];
+      text: boolean;
       textMode: "words" | "lines" | null;
       phase: "waiting" | "entering" | "settled";
       animations: Animation[];
@@ -136,12 +142,14 @@ export function useScrollReveal<T extends HTMLElement>({
       const control = anchor.matches(controlSelector) || anchor.hasAttribute("data-button-group");
       const textMode = control ? null : anchor.matches("h1,h2,h3,h4,h5,h6") ? "words" : anchor.matches("p") ? "lines" : null;
       const words = textMode ? Array.from(anchor.querySelectorAll<HTMLElement>(textMode === "words" ? "[data-reveal-word]" : "[data-reveal-line-word]")) : [];
+      const text = textMode !== null || anchor.matches("a,legend,span");
       anchor.dataset.revealTarget = "";
+      if (text) anchor.dataset.revealText = "";
       return {
-        anchor, textMode, phase: "waiting", animations: [],
+        anchor, text, textMode, phase: "waiting", animations: [],
         units: (words.length ? words : [anchor]).map((node, word) => {
           const css = getComputedStyle(node);
-          return { node, word, opacity: css.opacity, filter: css.filter, translate: css.translate, text: textMode !== null, control };
+          return { node, word, opacity: css.opacity, filter: css.filter, translate: css.translate, moves: !text && !control };
         }),
       };
     });
@@ -167,16 +175,17 @@ export function useScrollReveal<T extends HTMLElement>({
       observer?.unobserve(group.anchor);
       publish();
     };
-    const firstFrame = (unit: Unit): Keyframe => ({
+    const firstFrame = (unit: Unit, textMode: Group["textMode"]): Keyframe => ({
       opacity: 0,
-      ...(!unit.control ? { translate: `0 ${unit.text ? textDistance : distance}px` } : {}),
-      ...(scaleIn && !unit.control ? { scale: "0.92" } : {}),
-      ...(blur && !unit.control && (unit.text || blur === "media") && unit.filter === "none" ? { filter: `blur(${blurRadius})` } : {}),
+      ...(unit.moves ? { translate: `0 ${distance}px` } : {}),
+      ...(unit.moves && scaleIn ? { scale: "0.92" } : {}),
+      ...(blur && unit.filter === "none" && (textMode || (unit.moves && blur === "media"))
+        ? { filter: `blur(${textMode ? textBlurRadius : blurRadius})` } : {}),
     });
     const prepare = (group: Group) => {
       group.anchor.dataset.revealState = "waiting";
       group.animations = group.units.map((unit) => {
-        const from = firstFrame(unit);
+        const from = firstFrame(unit, group.textMode);
         const animation = unit.node.animate([from, from], { duration: 1, fill: "both" });
         animation.pause();
         animation.currentTime = 0;
@@ -212,15 +221,24 @@ export function useScrollReveal<T extends HTMLElement>({
       const lineOrder = new Map(Array.from(new Set(lineTops)).sort((a, b) => a - b).map((top, index) => [top, index]));
       let remaining = group.units.length;
       group.animations = group.units.map((unit) => {
-        const from = firstFrame(unit);
+        const from = firstFrame(unit, group.textMode);
         const textDelay = group.textMode === "lines" ? (lineOrder.get(lineTops[unit.word]) ?? 0) * lineStagger
           : group.textMode === "words" ? unit.word * wordStagger : 0;
-        const animation = unit.node.animate([from, {
+        const blurText = Boolean(group.textMode && from.filter);
+        const to: Keyframe = {
           opacity: unit.opacity,
           ...(from.translate ? { translate: unit.translate } : {}),
           ...(from.scale ? { scale: "1" } : {}),
-          ...(from.filter ? { filter: unit.filter } : {}),
-        }], { duration: unit.text ? textDuration : duration, delay: wait + textDelay, easing, fill: "both" });
+          ...(from.filter ? { filter: blurText ? "blur(0px)" : unit.filter } : {}),
+        };
+        // Let sharp glyphs finish fading at their final position before removing the filter.
+        const frames = blurText ? [from, { ...to, opacity: Number(unit.opacity) * .65, offset: .65 }, to] : [from, to];
+        const animation = unit.node.animate(frames, {
+          duration: group.text ? textDuration : duration,
+          delay: wait + textDelay,
+          easing: group.text ? textEasing : easing,
+          fill: "both",
+        });
         animation.onfinish = () => { if (--remaining === 0) settle(group); };
         return animation;
       });
@@ -248,13 +266,17 @@ export function useScrollReveal<T extends HTMLElement>({
       const pending = groups.filter(group => group.phase === "waiting").map(group => ({
         group, bounds: group.anchor.getBoundingClientRect(),
       }));
-      if (sequence) pending.sort((a, b) =>
+      if (sequence && !orderedTargets) pending.sort((a, b) =>
         Math.round(a.bounds.top) - Math.round(b.bounds.top) || a.bounds.left - b.bounds.left);
-      pending.forEach(({ group, bounds }) => {
-        if (bounds.bottom <= 0) { settle(group); return; }
-        if (bounds.top > window.innerHeight + advance || group.anchor.closest("[inert]")) return;
-        if (wait === null) return;
-        if (wait > 0) { needsDependencyTimer = true; return; }
+      for (const { group, bounds } of pending) {
+        if (bounds.bottom <= 0) { settle(group); continue; }
+        if (bounds.top > window.innerHeight + advance) {
+          // A taller illustration may already be visible alongside steps that precede it.
+          if (orderedTargets) break;
+          continue;
+        }
+        if (group.anchor.closest("[inert]") || wait === null) continue;
+        if (wait > 0) { needsDependencyTimer = true; continue; }
         let itemDelay: number;
         if (rows) {
           const row = Math.round(group.anchor.offsetTop);
@@ -268,11 +290,18 @@ export function useScrollReveal<T extends HTMLElement>({
           sequenceStart = start + stagger;
         }
         play(group, baseDelay + itemDelay);
-      });
+      }
       if (needsDependencyTimer && wait !== null) timer = window.setTimeout(queueCheck, wait + 1);
     };
     function queueCheck() {
       if (!disposed && !frame && groups.some((group) => group.phase === "waiting")) frame = requestAnimationFrame(check);
+    }
+    function onResize() {
+      if (orderedTargets && element) {
+        const order = orderedTargets(element);
+        groups.sort((a, b) => order.indexOf(a.anchor) - order.indexOf(b.anchor));
+      }
+      queueCheck();
     }
 
     groups.forEach((group) => {
@@ -284,6 +313,29 @@ export function useScrollReveal<T extends HTMLElement>({
     });
     publish();
     groups.filter((group) => group.phase === "waiting").forEach((group) => observer.observe(group.anchor));
+    // Rearm after the group has passed below its entrance boundary, ready for another downward visit.
+    const repeatObserver = replay || orderedTargets ? new IntersectionObserver(entries => {
+      if (disposed) return;
+      for (const entry of entries) {
+        if (entry.isIntersecting || entry.boundingClientRect.top < (entry.rootBounds?.bottom ?? window.innerHeight)) continue;
+        if (keyboardFocused(entry.target as HTMLElement)) continue;
+        for (const group of groups) {
+          if (group.phase === "waiting" || !entry.target.contains(group.anchor)) continue;
+          clear(group);
+          revealed.current.delete(group.anchor);
+          group.phase = "waiting";
+          delete group.anchor.dataset.revealStartedAt;
+          prepare(group);
+          observer.observe(group.anchor);
+        }
+      }
+      if (groups.every(group => group.phase === "waiting")) sequenceStart = 0;
+      publish();
+    }, replay ? { rootMargin: `0px 0px ${advance}px 0px` } : undefined) : null;
+    if (repeatObserver) {
+      if (replay || element.matches("[data-repeat-reveal-row]")) repeatObserver.observe(element);
+      element.querySelectorAll("[data-repeat-reveal-row]").forEach(row => repeatObserver.observe(row));
+    }
     const precedingObserver = preceding ? new MutationObserver(queueCheck) : null;
     if (preceding) precedingObserver?.observe(preceding, { attributeFilter: ["data-reveal-state", "data-reveal-started-at"] });
 
@@ -301,7 +353,7 @@ export function useScrollReveal<T extends HTMLElement>({
     };
     // Fallback for scrolls that cross a whole observer region in a single frame.
     window.addEventListener("scroll", queueCheck, { passive: true });
-    window.addEventListener("resize", queueCheck);
+    window.addEventListener("resize", onResize);
     element.addEventListener("focusin", settleInteraction);
     element.addEventListener("click", settleInteraction);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -311,21 +363,23 @@ export function useScrollReveal<T extends HTMLElement>({
       cancelAnimationFrame(frame);
       window.clearTimeout(timer);
       observer?.disconnect();
+      repeatObserver?.disconnect();
       precedingObserver?.disconnect();
       groups.forEach(clear);
       window.removeEventListener("scroll", queueCheck);
-      window.removeEventListener("resize", queueCheck);
+      window.removeEventListener("resize", onResize);
       element.removeEventListener("focusin", settleInteraction);
       element.removeEventListener("click", settleInteraction);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       targets.forEach((target) => {
         delete target.dataset.revealTarget;
+        delete target.dataset.revealText;
         delete target.dataset.revealState;
         delete target.dataset.revealStartedAt;
       });
       delete element.dataset.revealStartedAt;
     };
-  }, [active, animateOnMount, after, blur, delay, motion, reduced, rows, sequence]);
+  }, [active, animateOnMount, after, blur, delay, motion, reduced, replay, rows, sequence]);
 
   return ref;
 }

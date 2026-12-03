@@ -1,88 +1,128 @@
+import { useId } from "react";
 import { foxControlAlertSamples } from "./fox-control-alert-card";
 import { FlexBonusLogo } from "./flexbonus-logo";
-import { UiIcon } from "./ui-icon";
 import styles from "./hero-product-preview-content.module.css";
 
 type PreviewProduct = "rezebra" | "flexbonus" | "foxcontrol";
+type PreviewEffects = { shadow: string; fade: string; blur: string };
 
-const tables = [
-  { number: 3, numeral: "M2.3 3.2C2.8 2.3 3.8 1.8 5 1.8c1.6 0 2.6.8 2.6 2s-1 2.1-2.6 2.1h-.5m.5 0c1.7 0 2.8.7 2.8 2.1s-1.1 2.2-2.8 2.2c-1.2 0-2.3-.5-2.8-1.4" },
-  { number: 4, numeral: "M6.4 10.2V1.8L1.9 7.5h6.2" },
-  { number: 5, numeral: "M7.5 1.8H2.7l-.4 4.1a3.4 3.4 0 0 1 2.6-1.1c1.8 0 2.9 1.1 2.9 2.7s-1.2 2.7-2.9 2.7c-1.2 0-2.1-.4-2.7-1.3" },
-  { number: 6, numeral: "M7.5 3c-.5-.8-1.2-1.2-2.3-1.2-1.9 0-3 1.8-3 4.6 0 2.4 1 3.8 2.9 3.8 1.6 0 2.7-1.1 2.7-2.7S6.7 5 5.2 5C4 5 3 5.6 2.3 6.7" },
-  { number: 7, numeral: "M2.2 1.8h5.6L3.9 10.2" },
-  { number: 8, numeral: "M5 5.7c-1.5 0-2.5-.8-2.5-2S3.5 1.8 5 1.8s2.5.7 2.5 1.9S6.5 5.7 5 5.7Zm0 0c1.7 0 2.8.9 2.8 2.3S6.7 10.2 5 10.2 2.2 9.4 2.2 8 3.3 5.7 5 5.7Z" },
+function LoyaltyPreview({ shadow, fade, blur }: PreviewEffects) {
+  return <>
+    <g mask={fade} className={styles.loyaltyBackground}>
+      <g filter={blur}>
+        <rect x="57" y="24" width="228" height="152" rx="16" className={styles.ghostPanel} />
+        <text x="74" y="46" className={styles.ghostTitle}>Лояльность</text>
+        <rect x="73" y="55" width="196" height="37" rx="8" className={styles.sheet} />
+        <rect x="73" y="99" width="196" height="37" rx="8" className={styles.sheet} />
+        <rect x="94" y="155" width="164" height="27" rx="8" className={styles.ghostPanel} />
+      </g>
+    </g>
+    <g transform="rotate(-7 147 106)" filter={shadow}>
+      <rect x="44" y="49" width="206" height="114" rx="14" className={styles.sheet} />
+      <g transform="translate(59 62) scale(.5)"><FlexBonusLogo symbolOnly /></g>
+      <text x="85" y="76" className={styles.label}>Карта гостя</text>
+      <text x="59" y="120" className={styles.balance}>850<tspan className={styles.detail} dx="6">баллов</tspan></text>
+      <path transform="translate(62 133)" fill="currentColor"
+        d="M0 0h2v12H0zM4 0h1v12H4zM7 0h3v12H7zM12 0h2v12h-2zM17 0h1v12h-1zM20 0h3v12h-3zM26 0h2v12h-2zM31 0h1v12h-1zM35 0h3v12h-3zM41 0h2v12h-2zM46 0h1v12h-1zM50 0h3v12h-3zM56 0h2v12h-2zM61 0h1v12h-1z" />
+    </g>
+    <g transform="translate(202 101) rotate(5 65 34)" filter={shadow}>
+      <path className={styles.ticket} d="M12 0h81a5 5 0 0 0 10 0h15a12 12 0 0 1 12 12v44a12 12 0 0 1-12 12h-15a5 5 0 0 0-10 0H12A12 12 0 0 1 0 56V12A12 12 0 0 1 12 0Z" />
+      <path className={styles.ticketStub} d="M103 0h15a12 12 0 0 1 12 12v44a12 12 0 0 1-12 12h-15a5 5 0 0 0-5-5V5a5 5 0 0 0 5-5Z" />
+      <text x="14" y="22" className={styles.detail}>Купон</text>
+      <text x="13" y="52" className={styles.discount}>−10%</text>
+    </g>
+  </>;
+}
+
+const otherBookings = [
+  { time: "18:30", details: "Стол 3 · 2 гостя", y: 29 },
+  { time: "19:00", details: "Стол 5 · 2 гостя", y: 63 },
+  { time: "20:00", details: "Стол 4 · 3 гостя", y: 145 },
+  { time: "20:30", details: "Стол 6 · 4 гостя", y: 179 },
 ];
 
-function ReservationPreview() {
-  return <div className={styles.scene} aria-hidden="true">
-    <div className={styles.composition}>
-      <div className={styles.floorPlan}>
-        <div className={styles.floorTables}>
-          {tables.map(({ number, numeral }) => <span className={styles.tableSeat} key={number}>
-            <span className={styles.table} data-round={number === 4 || number === 5} data-booked={number === 8}>
-              <svg className={styles.tableNumber} viewBox="0 0 10 12" aria-label={String(number)}>
-                <path d={numeral} />
-              </svg>
-            </span>
-          </span>)}
-        </div>
-      </div>
-      <div className={styles.reservationSlip}>
-        <span className={`${styles.artLabel} ${styles.reservationStatus}`}>Бронь стола</span>
-        <strong className={styles.artValue}>19:30</strong>
-        <span className={styles.artLabel}>Стол 8 · 4 гостя</span>
-      </div>
-    </div>
-  </div>;
+function ReservationPreview({ shadow, fade, blur }: PreviewEffects) {
+  return <>
+    <g mask={fade} className={styles.bookingBackground}>
+      <g filter={blur}>
+        {otherBookings.map(({ time, details, y }) => (
+          <g key={time} transform={`translate(57 ${y})`}>
+            <rect width="246" height="28" rx="8" className={styles.ghostPanel} />
+            <circle cx="15" cy="14" r="4" className={styles.ghostDot} />
+            <text x="27" y="18" className={styles.ghostTitle}>{details}</text>
+            <text x="232" y="18" className={styles.ghostTitle} textAnchor="end">{time}</text>
+          </g>
+        ))}
+      </g>
+    </g>
+    <g filter={shadow}>
+      <rect x="28" y="87" width="304" height="52" rx="12" className={styles.selected} />
+      <circle cx="52" cy="113" r="11" className={styles.indicator} />
+      <path d="m48 113 2.8 2.8 5-5.3" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="71" y="110" className={styles.selectedTitle}>Бронь подтверждена</text>
+      <text x="71" y="126" className={styles.selectedDetail}>Стол 8 · 4 гостя</text>
+      <text x="315" y="121" className={styles.bookingTime} textAnchor="end">19:30</text>
+    </g>
+  </>;
 }
 
-function LoyaltyPreview() {
-  return <div className={styles.scene} aria-hidden="true">
-    <div className={styles.composition}>
-      <div className={styles.memberPass}>
-        <span className={styles.passLabel}><FlexBonusLogo symbolOnly />Карта гостя</span>
-        <span className={styles.balance}><strong className={styles.artValue}>850</strong> баллов</span>
-        <svg className={styles.barcode} viewBox="0 0 82 16" fill="currentColor">
-          <path d="M0 0h2v16H0z M4 0h1v16H4z M7 0h3v16H7z M12 0h2v16h-2z M17 0h1v16h-1z M20 0h4v16h-4z M26 0h2v16h-2z M31 0h2v16h-2z M35 0h3v16h-3z M40 0h1v16h-1z M43 0h2v16h-2z M48 0h3v16h-3z M53 0h1v16h-1z M57 0h4v16h-4z M63 0h2v16h-2z M67 0h1v16h-1z M71 0h3v16h-3z M77 0h1v16h-1z M80 0h2v16h-2z" />
-        </svg>
-      </div>
-      <div className={styles.coupon}>
-        <div className={styles.couponMain}>
-          <span className={styles.artLabel}>Купон</span>
-          <strong className={styles.artValue}>−10%</strong>
-        </div>
-        <div className={styles.couponStub} />
-      </div>
-    </div>
-  </div>;
-}
+function OperationsPreview({ shadow, fade, blur }: PreviewEffects) {
+  const { station, time, rows: [before, after, delta] } = foxControlAlertSamples.reduction;
 
-function OperationsPreview() {
-  const alert = foxControlAlertSamples.reduction;
-  const [before, after, delta, operation] = alert.rows;
-
-  return <div className={styles.scene} aria-hidden="true">
-    <div className={styles.composition}>
-      <div className={styles.receipt}>
-        <strong className={styles.receiptHeading}>{alert.station}</strong>
-        <dl className={styles.receiptTotals}>
-          {[before, after].map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-        </dl>
-      </div>
-      <div className={styles.operationAlert}>
-        <span className={styles.delta}>
-          <UiIcon name="arrow-down" size={16} />
-          <strong className={styles.artValue}>{delta.value}</strong>
-        </span>
-        <span className={styles.artLabel}>{operation.label}</span>
-      </div>
-    </div>
-  </div>;
+  return <g transform="matrix(.96 -.24 .4 .85 -25 70)">
+    <g mask={fade}>
+      <rect x="30" y="31" width="294" height="153" rx="13" className={styles.window} filter={shadow} />
+      <g className={styles.windowChrome}>
+        <circle cx="44" cy="44" r="2" /><circle cx="51" cy="44" r="2" /><circle cx="58" cy="44" r="2" />
+        <text x="68" y="48" className={styles.detail}>Журнал операций</text>
+      </g>
+      <g filter={blur} className={styles.operationsBackground}>
+        {[before, after].map(({ label, value }, i) => <g key={label} transform={`translate(0 ${118 + i * 27})`}>
+          <rect x="43" width="268" height="21" rx="6" className={styles.ghostPanel} />
+          <text x="54" y="15" className={styles.ghostTitle}>{label}</text>
+          <text x="296" y="15" className={styles.ghostTitle} textAnchor="end">{value}</text>
+        </g>)}
+      </g>
+    </g>
+    <g filter={shadow}>
+      <rect x="41" y="61" width="272" height="48" rx="9" className={styles.operationsRow} />
+      <circle cx="58" cy="85" r="9" className={styles.indicator} />
+      <path d="M58 81v7m-3-3 3 3 3-3" fill="none" stroke="white" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="74" y="82" className={styles.label}>Сумма уменьшена</text>
+      <text x="74" y="98" className={styles.detail}>{station} · {time}</text>
+      <text x="299" y="92" className={styles.change} textAnchor="end">{delta.value}</text>
+    </g>
+  </g>;
 }
 
 export function HeroProductPreview({ product }: { product: PreviewProduct }) {
-  if (product === "rezebra") return <ReservationPreview />;
-  if (product === "flexbonus") return <LoyaltyPreview />;
-  return <OperationsPreview />;
+  const id = useId();
+  const effects = {
+    shadow: `url(#${id}-shadow)`,
+    fade: `url(#${id}-fade)`,
+    blur: `url(#${id}-blur)`,
+  };
+
+  return <svg viewBox="0 0 360 204" className={styles.scene} aria-hidden="true" focusable="false">
+    <defs>
+      <filter id={`${id}-shadow`} x="-24%" y="-30%" width="150%" height="180%">
+        <feDropShadow dx="0" dy="6" stdDeviation="7" floodColor="#253147" floodOpacity=".13" />
+      </filter>
+      <filter id={`${id}-blur`} x="-12%" y="-20%" width="124%" height="140%">
+        <feGaussianBlur stdDeviation="1.45" />
+      </filter>
+      <linearGradient id={`${id}-depth`} x2="0" y2="1">
+        <stop offset="0" stopColor="white" stopOpacity=".25" />
+        <stop offset=".35" stopColor="white" />
+        <stop offset=".64" stopColor="white" stopOpacity=".9" />
+        <stop offset="1" stopColor="white" stopOpacity="0" />
+      </linearGradient>
+      <mask id={`${id}-fade`} maskUnits="userSpaceOnUse" x="0" y="0" width="360" height="205">
+        <rect width="360" height="205" fill={`url(#${id}-depth)`} />
+      </mask>
+    </defs>
+    {product === "flexbonus" && <LoyaltyPreview {...effects} />}
+    {product === "rezebra" && <ReservationPreview {...effects} />}
+    {product === "foxcontrol" && <OperationsPreview {...effects} />}
+  </svg>;
 }

@@ -1,63 +1,70 @@
 import { useEffect, useId, useState } from "react";
 import type { PreviewPhase } from "./product-preview-frame";
+import { ProductDemoCursor } from "./product-demo";
 import { UiIcon } from "./ui-icon";
 import styles from "./rezebra-preview.module.css";
 
-const tables = [
-  { number: 15, x: 73, y: 103, late: true },
-  { number: 16, x: 223, y: 103, round: true, booking: { guest: "Анна Орлова", time: "17:52", guests: "2 гостя", note: "Стол у окна" } },
-  { number: 17, x: 375, y: 103, booking: { guest: "Илья Миронов", time: "20:20", guests: "4 гостя", note: "Постоянный гость" } },
-  { number: 18, x: 525, y: 103 },
-  { number: 19, x: 73, y: 193, round: true, late: true },
-  { number: 20, x: 223, y: 193 },
-  { number: 21, x: 375, y: 193 },
-  { number: 22, x: 525, y: 193, round: true },
-  { number: 23, x: 223, y: 280 },
-  { number: 24, x: 375, y: 280 },
+type PlanTable = {
+  number: number;
+  x: number;
+  y: number;
+  round?: boolean;
+  booking?: { guest: string; time: string; guests: string };
+};
+
+const planWidth = 600;
+const planHeight = 250;
+const demoTarget = { number: 17, x: 490, y: 54, booking: { guest: "Илья Миронов", time: "20:20", guests: "4 гостя" } };
+const tables: readonly PlanTable[] = [
+  { number: 15, x: 110, y: 54 },
+  { number: 16, x: 300, y: 54, round: true, booking: { guest: "Анна Орлова", time: "17:52", guests: "2 гостя" } },
+  demoTarget,
+  { number: 20, x: 110, y: 190, round: true },
+  { number: 21, x: 300, y: 190 },
+  { number: 22, x: 490, y: 190, round: true },
 ];
 
-type TableProps = (typeof tables)[number];
+const demoCycle = [
+  { stage: "aiming", delay: 500 },
+  { stage: "pressing", delay: 510 },
+  { stage: "open", delay: 340 },
+  { stage: "resting", delay: 3100 },
+] as const;
+type DemoStage = (typeof demoCycle)[number]["stage"];
 
-const demoTable = 17;
-
-function Table({ table, selected, pressSequence, panelId, onSelect }: {
-  table: TableProps;
+function Table({ table, selected, pressSequence, manualPress, panelId, onSelect }: {
+  table: PlanTable;
   selected: boolean;
   pressSequence?: number;
   panelId: string;
+  manualPress: boolean;
   onSelect: (number: number) => void;
 }) {
-  const { number, x, y, round, booking, late } = table;
-  const halfWidth = round ? 24 : 38;
-  const halfHeight = round ? 24 : 19;
-  const shape = { x: -halfWidth, y: -halfHeight, width: halfWidth * 2, height: halfHeight * 2, rx: round ? halfWidth : 5 };
+  const { number, x, y, round, booking } = table;
+  const halfWidth = round ? 38 : 57;
+  const halfHeight = round ? 38 : 29;
+  const radius = round ? 38 : 13;
+  const shape = { x: -halfWidth, y: -halfHeight, width: halfWidth * 2, height: halfHeight * 2, rx: radius };
 
-  return <g transform={`translate(${x} ${y})`}>
-    <g key={pressSequence ?? "idle"} className={styles.tableArt} data-demo={number === demoTable} data-pressed={pressSequence !== undefined}>
+  return <g transform={`translate(${x} ${y})`} data-booked={Boolean(booking)} data-selected={selected}>
+    <g key={pressSequence ?? "idle"} className={styles.tableArt} data-pressed={pressSequence !== undefined}>
       <g className={styles.tableFace}>
-        <g fill="#BFC7D0">
-          <rect x="-6" y={-halfHeight - 4} width="12" height="7" rx="3.5" />
-          <rect x="-6" y={halfHeight - 3} width="12" height="7" rx="3.5" />
-          <rect x={-halfWidth - 4} y="-6" width="7" height="12" rx="3.5" />
-          <rect x={halfWidth - 3} y="-6" width="7" height="12" rx="3.5" />
+        <g className={styles.chairs}>
+          <rect x="-12" y={-halfHeight - 13} width="24" height="24" rx="9" />
+          <rect x="-12" y={halfHeight - 9} width="24" height="24" rx="9" />
+          <rect x={-halfWidth - 14} y="-12" width="25" height="24" rx="9" />
+          <rect x={halfWidth - 11} y="-12" width="25" height="24" rx="9" />
         </g>
-        <rect {...shape} fill="#92EB90" stroke="#292C29" />
-        {late && <rect x={shape.x - 4} y={shape.y - 4} width={shape.width + 8} height={shape.height + 8} rx={shape.rx + 4} fill="none" stroke="#8DD7B5" strokeWidth="1.5" strokeDasharray="2 3" />}
-        {booking && <g>
-          <rect {...shape} fill="#FF8582" stroke="#392C30" />
-          <text className={round ? styles.roundTime : styles.time} y="1">{booking.time}</text>
-        </g>}
-        {late && <g>
-          {!round && <text fontSize="12" y="-7">Опаздывает</text>}
-          <text className={round ? styles.roundTime : styles.time} y={round ? 1 : 9}>04:47</text>
-        </g>}
+        <rect {...shape} y={shape.y + 4} className={styles.tableDepth} />
+        <rect {...shape} className={styles.tableSurface} />
+        <text className={styles.tableNumber} y={booking ? -10 : 1}>{number}</text>
+        {booking && <text className={styles.tableTime} y="14">{booking.time}</text>}
       </g>
-      {booking && <g transform="translate(8 5)" pointerEvents="none" aria-hidden="true">
+      {manualPress && <g transform="translate(8 5)" pointerEvents="none" aria-hidden="true">
         <circle className={styles.tapWave} r="12" />
         <circle className={styles.tapPoint} r="6" />
       </g>}
     </g>
-    <text className={styles.tableNumber} x={-halfWidth + 2} y={-halfHeight - 12} fill="#F6F7F8" textAnchor="start">{number}</text>
     {booking && <g
       className={styles.tableButton}
       id={`${panelId}-table-${number}`}
@@ -73,9 +80,9 @@ function Table({ table, selected, pressSequence, panelId, onSelect }: {
         if (!event.repeat) onSelect(number);
       }}
     >
-      <rect x="-55" y="-40" width="110" height="84" fill="transparent" />
+      <rect x={-halfWidth - 18} y={-halfHeight - 13} width={shape.width + 36} height={shape.height + 28} fill="transparent" />
       <rect className={styles.selectionRing} x={-halfWidth - 6} y={-halfHeight - 6}
-        width={shape.width + 12} height={shape.height + 12} rx={shape.rx + 6} />
+        width={shape.width + 12} height={shape.height + 12} rx={radius + 6} />
     </g>}
   </g>;
 }
@@ -85,24 +92,43 @@ export function ReZebraPlannerScreen({ phase }: { phase: PreviewPhase }) {
   const descriptionId = useId();
   const panelId = useId();
   const [detail, setDetail] = useState<{ number: number; open: boolean } | null>(null);
-  const [tap, setTap] = useState<{ number: number; sequence: number; keepPlanInset: boolean } | null>(null);
-  const [demoReady, setDemoReady] = useState(false);
-  const open = detail?.open ?? (demoReady || phase === "settled");
-  const planInset = open || (tap?.keepPlanInset ?? false);
-  const number = detail?.number ?? demoTable;
+  const [tap, setTap] = useState<{ number: number; sequence: number } | null>(null);
+  const [demoStage, setDemoStage] = useState<DemoStage>("resting");
+  const demoPlaying = phase === "playing" && detail === null;
+  const playbackStage = demoPlaying ? demoStage : "resting";
+  const demoPressing = playbackStage === "pressing";
+  const open = detail?.open ?? (playbackStage === "open" || phase === "settled");
+  const number = detail?.number ?? demoTarget.number;
   const table = tables.find((item) => item.number === number);
 
   useEffect(() => {
-    if (detail || phase !== "playing") return;
-    const timer = window.setTimeout(() => setDemoReady(true), 1400);
+    if (!demoPlaying) {
+      setDemoStage("resting");
+      return;
+    }
+
+    let timer: number;
+    const advance = (index: number) => {
+      const { stage, delay } = demoCycle[index];
+      timer = window.setTimeout(() => {
+        setDemoStage(stage);
+        advance((index + 1) % demoCycle.length);
+      }, delay);
+    };
+    advance(0);
     return () => window.clearTimeout(timer);
-  }, [phase, detail]);
+  }, [demoPlaying]);
 
   useEffect(() => {
-    if (!tap) return;
-    const timer = window.setTimeout(() => setDetail({ number: tap.number, open: true }), 480);
+    if (!tap || detail?.open) return;
+    const showBooking = () => setDetail({ number: tap.number, open: true });
+    if (phase !== "playing") {
+      showBooking();
+      return;
+    }
+    const timer = window.setTimeout(showBooking, 340);
     return () => window.clearTimeout(timer);
-  }, [tap]);
+  }, [tap, detail?.open, phase]);
 
   const pressTable = (next: number) => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -111,7 +137,7 @@ export function ReZebraPlannerScreen({ phase }: { phase: PreviewPhase }) {
       return;
     }
     setDetail({ number, open: false });
-    setTap((previous) => ({ number: next, sequence: (previous?.sequence ?? 0) + 1, keepPlanInset: planInset }));
+    setTap((previous) => ({ number: next, sequence: (previous?.sequence ?? 0) + 1 }));
   };
 
   const closePanel = () => {
@@ -120,45 +146,43 @@ export function ReZebraPlannerScreen({ phase }: { phase: PreviewPhase }) {
     setDetail({ number, open: false });
   };
 
-  return <div className={styles.scene} data-manual={detail !== null} data-plan-inset={planInset} onKeyDown={(event) => {
+  return <div className={styles.scene} data-demo-stage={playbackStage} onKeyDown={(event) => {
     if (event.key === "Escape" && (open || tap)) closePanel();
   }}>
-    <svg className={styles.plan} viewBox="0 0 600 376" role="group" aria-labelledby={titleId} aria-describedby={descriptionId} xmlns="http://www.w3.org/2000/svg">
-      <title id={titleId}>Зал Rezebra в тёмной теме</title>
-      <desc id={descriptionId}>Столы с 15 по 24. Стол 16 забронирован на 17:52, стол 17 на 20:20. У столов 15 и 19 гости опаздывают.</desc>
-      <g fontSize="15" fontWeight="500" fill="#F6F7F8" textAnchor="middle" dominantBaseline="central">
-        <rect x="160" y="10" width="216" height="31" rx="5" fill="#506F7C" />
-        <text x="268" y="25">Панорамные окна</text>
-        <rect x="443" y="10" width="145" height="31" rx="5" fill="#765C48" />
-        <text x="515.5" y="25">Бар</text>
-        <rect x="233" y="318" width="132" height="27" rx="5" fill="#326E59" />
-        <text x="299" y="331">Стойка хостес</text>
-      </g>
-      <g fill="#15201A" textAnchor="middle" dominantBaseline="central" fontWeight="600">
-        {tables.map((item) => <Table key={item.number} table={item} selected={open && number === item.number}
-          pressSequence={tap?.number === item.number ? tap.sequence : undefined} panelId={panelId} onSelect={pressTable} />)}
-      </g>
-    </svg>
-    <div className={styles.panel} id={panelId} role="region" aria-label="Информация о брони" data-open={open} aria-hidden={!open} inert={!open}>
+    <div className={styles.planArea}>
+      <div className={styles.planCanvas}>
+        <svg className={styles.plan} viewBox={`0 0 ${planWidth} ${planHeight}`} role="group"
+          aria-labelledby={titleId} aria-describedby={descriptionId} xmlns="http://www.w3.org/2000/svg">
+          <title id={titleId}>План зала Rezebra</title>
+          <desc id={descriptionId}>Выберите стол 16 или 17, чтобы посмотреть время брони и количество гостей.</desc>
+          <g textAnchor="middle" dominantBaseline="central">
+            {tables.map((item) => <Table key={item.number} table={item} selected={open && number === item.number}
+              pressSequence={tap?.number === item.number ? tap.sequence : demoPressing && item.number === demoTarget.number ? 0 : undefined}
+              manualPress={tap?.number === item.number} panelId={panelId} onSelect={pressTable} />)}
+          </g>
+        </svg>
+        <div className={styles.cursor} data-stage={playbackStage} aria-hidden="true" style={{
+          left: `${100 * demoTarget.x / planWidth}%`,
+          top: `${100 * demoTarget.y / planHeight}%`,
+        }}>
+          <ProductDemoCursor pressed={demoPressing} />
+        </div>
+      </div>
+    </div>
+    <div className={styles.panel} id={panelId} role="region" aria-label="Информация о брони"
+      data-open={open} aria-hidden={!open} inert={!open}
+      onFocus={() => {
+        if (demoPlaying && open) setDetail({ number, open: true });
+      }}>
       {table?.booking && <>
-        <div className={styles.panelHeader}>
-          <span>Брони</span>
-          <button type="button" aria-label="Закрыть бронь" className={styles.close} data-button-reveal="off" onClick={closePanel}><UiIcon name="close" size={14} /></button>
+        <span className={styles.confirmationMark} aria-hidden="true"><UiIcon name="check" size={14} /></span>
+        <div className={styles.bookingCopy}>
+          <strong>Бронь подтверждена</strong>
+          <p>Стол {table.number} · {table.booking.guests}</p>
+          <span className="sr-only">{table.booking.guest}</span>
         </div>
-        <div className={styles.bookingCard}>
-          <div className={styles.bookingHeading}>
-            <strong>{table.booking.guest}</strong>
-            <time dateTime={table.booking.time}>{table.booking.time}</time>
-          </div>
-          <div className={styles.seating}><span>Зелёный зал</span><span>Стол {table.number}</span></div>
-          <div className={styles.guests}>
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-              <circle cx="8" cy="6" r="2.6" /><path d="M2 16v-1a6 6 0 0 1 12 0v1ZM13 4a2.5 2.5 0 0 1 0 5m2 2a4 4 0 0 1 3 4" />
-            </svg>
-            {table.booking.guests}
-          </div>
-          <span className={styles.guestNote}>{table.booking.note}</span>
-        </div>
+        <time className={styles.bookingTime} dateTime={table.booking.time}>{table.booking.time}</time>
+        <button type="button" aria-label="Закрыть бронь" className={styles.close} data-button-reveal="off" onClick={closePanel}><UiIcon name="close" size={14} /></button>
       </>}
     </div>
   </div>;

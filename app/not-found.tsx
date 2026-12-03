@@ -1,6 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ServiceArrow, ServicePageFrame } from "@/components/service-page-frame";
 import styles from "@/components/service-pages.module.css";
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: true, googleBot: { index: false, follow: true } },
+  alternates: { canonical: null },
+  openGraph: null,
+  twitter: null,
+};
 
 export default function NotFound() {
   return <ServicePageFrame page="other">

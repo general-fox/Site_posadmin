@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SiteLogoMark } from "@/components/site-logo-mark";
@@ -12,6 +12,7 @@ import styles from "./site-header.module.css";
 
 type Page = "home" | "services" | "contacts" | "other";
 type Section = typeof HOME_NAVIGATION[number]["id"];
+type HeaderItem = Section | "phone" | "telegram" | null;
 type HeaderSurface = "light" | "dark";
 type HeaderSurfaceRegion = {
   surface: HeaderSurface;
@@ -52,26 +53,40 @@ export function SiteHeader({ page = "home" }: { page?: Page }) {
   const pathname = usePathname();
   const [surface, setSurface] = useState<HeaderSurface>(page === "home" ? "dark" : "light");
   const [activeSection, setActiveSection] = useState<Section | null>(null);
-  const [hoveredSection, setHoveredSection] = useState<Section | null>();
-  const [focusedSection, setFocusedSection] = useState<Section | null>();
+  const [hoveredItem, setHoveredItem] = useState<HeaderItem>();
+  const [focusedItem, setFocusedItem] = useState<HeaderItem>();
   const headerRef = useRef<HTMLElement>(null);
+  const headerInnerRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const highlightRef = useRef<HTMLSpanElement>(null);
   const mobileDisclosureRef = useRef<HTMLDetailsElement>(null);
   const mobileTriggerRef = useRef<HTMLElement>(null);
   const currentSection = page === "home" ? activeSection : page === "contacts" ? "contact" : page === "services" ? "launch" : null;
-  const highlightedSection = hoveredSection !== undefined ? hoveredSection
-    : focusedSection !== undefined ? focusedSection : currentSection;
+  const highlightedItem = hoveredItem !== undefined ? hoveredItem
+    : focusedItem !== undefined ? focusedItem : currentSection;
 
   useLayoutEffect(() => {
-    if (navRef.current && highlightRef.current) return followHeaderLink(navRef.current, highlightRef.current);
+    if (headerInnerRef.current && highlightRef.current) return followHeaderLink(headerInnerRef.current, highlightRef.current);
   }, [pathname]);
 
-  function previewFocus(link: HTMLAnchorElement, section: Section | null) {
-    if (link.matches(":focus-visible")) {
-      setHoveredSection(undefined);
-      setFocusedSection(section);
-    }
+  function highlightProps(item: HeaderItem) {
+    return {
+      "data-header-item": item ?? "home",
+      "data-highlighted": highlightedItem === item ? "true" : undefined,
+      onPointerEnter(event: PointerEvent<HTMLAnchorElement>) {
+        if (event.pointerType !== "touch") setHoveredItem(item);
+      },
+      onPointerDown(event: PointerEvent<HTMLAnchorElement>) {
+        setFocusedItem(undefined);
+        if (event.pointerType === "touch") setHoveredItem(item);
+      },
+      onFocus(event: FocusEvent<HTMLAnchorElement>) {
+        if (event.currentTarget.matches(":focus-visible")) {
+          setHoveredItem(undefined);
+          setFocusedItem(item);
+        }
+      },
+    };
   }
 
   const closeMenus = useCallback(() => {
@@ -212,38 +227,35 @@ export function SiteHeader({ page = "home" }: { page?: Page }) {
 
   return (
     <header ref={headerRef} className={`site-header ${styles.header}`} data-surface={surface} data-page={page}>
-      <div className={styles.headerInner} style={{ "--header-nav-length": HOME_NAVIGATION.length } as CSSProperties}>
-        <nav key={pathname} ref={navRef} className={`site-nav ${styles.nav}`} aria-label="Основное меню"
-          onPointerLeave={() => setHoveredSection(undefined)}
-          onPointerDown={() => setFocusedSection(undefined)}
-          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusedSection(undefined); }}>
-          <span ref={highlightRef} className={styles.navHighlight} aria-hidden="true" />
-          <Link href="/" aria-label="posadmin, на главную" className={styles.logo} data-highlighted={highlightedSection === null ? "true" : undefined}
-            onPointerEnter={(event) => { if (event.pointerType !== "touch") setHoveredSection(null); }}
-            onFocus={(event) => previewFocus(event.currentTarget, null)}>
+      <div ref={headerInnerRef} className={styles.headerInner} style={{ "--header-nav-length": HOME_NAVIGATION.length } as CSSProperties}
+        onPointerLeave={() => setHoveredItem(undefined)}
+        onPointerUp={(event) => { if (event.pointerType === "touch") setHoveredItem(undefined); }}
+        onPointerCancel={() => setHoveredItem(undefined)}
+        onBlur={() => setFocusedItem(undefined)}>
+        <span ref={highlightRef} className={styles.navHighlight} aria-hidden="true" />
+        <nav key={pathname} ref={navRef} className={`site-nav ${styles.nav}`} aria-label="Основное меню">
+          <Link href="/" aria-label="posadmin, на главную" className={styles.logo} {...highlightProps(null)}>
             <SiteLogoMark className="site-logo-mark" withDot />
           </Link>
           {HOME_NAVIGATION.map((item, index) => (
             <Link key={item.id} href={item.href}
               className={`${styles.navItem} ${styles.desktopLink}`} aria-current={currentSection === item.id ? "location" : undefined}
               style={{ "--header-item-index": index } as CSSProperties}
-              data-highlighted={highlightedSection === item.id ? "true" : undefined}
-              onPointerEnter={(event) => { if (event.pointerType !== "touch") setHoveredSection(item.id); }}
-              onFocus={(event) => previewFocus(event.currentTarget, item.id)}>
+              {...highlightProps(item.id)}>
               <span className="nav-link">{item.label}</span>
             </Link>
           ))}
         </nav>
         <div className={styles.contactActions}>
-          <a className={`site-header-glass ${styles.phone}`} href={SITE_CONTACTS.phoneHref} aria-label={`Позвонить в Posadmin: ${SITE_CONTACTS.phone}`} data-button-reveal="">
+          <a className={`site-header-glass ${styles.phone}`} href={SITE_CONTACTS.phoneHref} aria-label={`Позвонить в Posadmin: ${SITE_CONTACTS.phone}`} data-button-reveal="" {...highlightProps("phone")}>
             <PhoneIcon /><span className={styles.phoneNumber}>{SITE_CONTACTS.phone}</span>
           </a>
-          <a className={`site-header-glass ${styles.telegram}`} href={SITE_CONTACTS.telegramUrl} target="_blank" rel="noopener noreferrer" aria-label="Написать боту Posadmin в Telegram, откроется в новой вкладке" title="Telegram · @posadmin_request_bot" data-button-reveal="">
+          <a className={`site-header-glass ${styles.telegram}`} href={SITE_CONTACTS.telegramUrl} target="_blank" rel="noopener noreferrer" aria-label="Написать боту Posadmin в Telegram, откроется в новой вкладке" title="Telegram · @posadmin_request_bot" data-button-reveal="" {...highlightProps("telegram")}>
             <TelegramIcon />
           </a>
         </div>
         <AnimatedDetails key={`mobile-${pathname}`} ref={mobileDisclosureRef} className={styles.mobileDisclosure} clipClassName={styles.mobilePanel}>
-          <summary ref={mobileTriggerRef} className={`site-nav ${styles.mobileTrigger}`} aria-controls="mobile-site-navigation" data-button-reveal="">
+          <summary ref={mobileTriggerRef} className={`site-nav ${styles.mobileTrigger}`} aria-controls="mobile-site-navigation" data-button-reveal="" onPointerEnter={() => setHoveredItem(undefined)}>
             <span className={`${styles.mobileTriggerLabel} ${styles.openMenuLabel}`}>Меню</span>
             <span className={`${styles.mobileTriggerLabel} ${styles.closeMenuLabel}`}>Закрыть</span>
             <svg className={styles.menuIcon} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
@@ -252,9 +264,10 @@ export function SiteHeader({ page = "home" }: { page?: Page }) {
             </svg>
           </summary>
           <nav id="mobile-site-navigation" aria-label="Мобильное меню" className={`site-mobile-menu ${styles.mobileMenu}`} data-lenis-prevent>
-            {HOME_NAVIGATION.map((item) => <Link key={item.id} href={item.href} className={styles.mobileItem} data-answer-item=""
+            {HOME_NAVIGATION.map((item, index) => <Link key={item.id} href={item.href} className={styles.mobileItem} data-answer-item=""
+              style={{ "--mobile-item-index": index } as CSSProperties}
               aria-current={currentSection === item.id ? "location" : undefined}>{item.label}<Arrow /></Link>)}
-            <div className={styles.mobileContact} data-answer-item="">
+            <div className={styles.mobileContact} data-answer-item="" style={{ "--mobile-item-index": HOME_NAVIGATION.length } as CSSProperties}>
               <a className={styles.mobilePhone} href={SITE_CONTACTS.phoneHref} aria-label={`Позвонить в Posadmin: ${SITE_CONTACTS.phone}`} data-button-reveal="off">
                 <PhoneIcon /><span><small>Позвонить нам</small><span>{SITE_CONTACTS.phone}</span></span>
               </a>

@@ -69,8 +69,9 @@ function ListSurface({ id, label, anchor, options, active, selected, onChoose }:
     const list = surface.current;
     if (!list || reduced || !present || typeof list.animate !== "function") return;
     const animations = Array.from(list.children, (row, index) => row.animate([
-      { opacity: 0, translate: "0 4px", filter: "blur(2px)" },
-      { opacity: 1, translate: "0 0", filter: "blur(0px)" },
+      { opacity: 0, filter: "blur(2px)" },
+      { offset: 0.6, filter: "blur(0px)" },
+      { opacity: 1, filter: "blur(0px)" },
     ], { duration: 225, delay: 160 + Math.min(index, 6) * 28, easing: "ease-out", fill: "backwards" }));
     rowAnimations.current = animations;
     return () => animations.forEach(animation => animation.cancel());

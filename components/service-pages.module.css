@@ -11,15 +11,16 @@
 .lead { max-width: 740px; margin-top: 28px; color: var(--text-body); font-size: clamp(17px, 1.7vw, 20px); line-height: 1.65; text-wrap: pretty; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 32px; }
 .button, .textLink { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 16px; font-size: 14px; }
-.button { padding: 14px 24px; border-radius: 999px; background: var(--action); color: var(--action-ink); transition: background .2s; }
-.button:hover { background: var(--action-hover); }
-.textLink { padding: 14px 24px; border: 0; border-radius: 999px; background: var(--neutral); color: var(--ink); text-decoration: none; line-height: 1.4; cursor: pointer; transition: background .2s, color .2s; }
+.button { padding: 14px 24px; border-radius: 999px; background: var(--ink); color: var(--milk); transition: background .2s; }
+.button:is(:hover, :active) { background: var(--dark-hover); }
+.textLink { padding: 14px 24px; border: 0; border-radius: 999px; background: var(--neutral); color: var(--ink); text-decoration: none; line-height: 1.4; cursor: pointer; transition: background-color var(--light-control-hover), color var(--light-control-ink); }
 .textLink:hover { background: var(--surface-selected); }
 .page a:focus-visible, .page summary:focus-visible { outline: none; text-decoration: none; background: var(--ink); color: var(--milk); }
+.page .button:focus-visible { outline: 2px solid var(--action-focus); background: var(--dark-hover); color: var(--milk); }
 .page a:focus-visible :is(p, h2, svg) { color: inherit; }
 .arrow { width: 18px; height: 18px; flex: 0 0 auto; }
 .catalog { padding-bottom: 88px; }
-.catalogRow { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) 32px; align-items: start; gap: 36px; padding: 32px; margin-bottom: 16px; border-radius: var(--card-radius); background: var(--neutral); }
+.catalogRow { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) 32px; align-items: start; gap: 36px; padding: 32px; margin-bottom: 16px; border-radius: var(--card-radius); background: var(--neutral-surface); }
 .catalogRow h2 { font-size: clamp(23px, 2.4vw, 30px); font-weight: 400; line-height: 1.3; letter-spacing: -.02em; text-wrap: balance; }
 .catalogRow p { color: var(--text-body); line-height: 1.7; font-size: 16px; }
 .catalogRow > svg { margin-top: 8px; transition: transform .2s; }
@@ -34,7 +35,7 @@
 .items { display: grid; gap: 12px; margin-top: 24px; list-style: none; }
 .items li { position: relative; padding-left: 22px; line-height: 1.6; font-size: 16px; }
 .items li::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
-.aside { position: sticky; top: 108px; padding: 28px; border-radius: var(--card-radius); background: var(--neutral); }
+.aside { position: sticky; top: 108px; padding: 28px; border-radius: var(--card-radius); background: var(--neutral-surface-right); }
 .aside h2 { margin-bottom: 16px; font-size: 16px; font-weight: 500; }
 .aside p { margin-block: 14px; color: var(--text-body); font-size: 14px; line-height: 1.75; }
 .aside nav { display: grid; gap: 0; margin-bottom: 28px; }

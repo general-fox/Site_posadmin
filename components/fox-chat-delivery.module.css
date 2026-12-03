@@ -1,6 +1,6 @@
 .typing { opacity: 0; pointer-events: none; }
 
-/* The HTML conversation and the SVG phone share the same delivery timeline. */
+/* The first message moves up as the next one arrives. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   :global([data-preview-state="waiting"]) :is(.pdf, .notification) { opacity: 0; }
   :global([data-preview-state="playing"]) .typing {

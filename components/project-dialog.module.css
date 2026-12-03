@@ -26,7 +26,7 @@
 .summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; margin-top: 16px; padding-bottom: 8px; border: 0; font-size: 13px; line-height: 1.5; }
 .summary > span { font-weight: 500; }
 .summary button { margin-left: auto; min-height: 44px; padding: 8px 0 8px 8px; color: var(--text-body); cursor: pointer; text-decoration: none; text-underline-offset: 4px; }
-.estimatePreview { margin-top: 16px; padding: 16px; border: 0; border-radius: 8px; background: var(--surface-soft); }
+.estimatePreview { margin-top: 16px; padding: 16px; border: 0; border-radius: 8px; background: var(--neutral-surface-right); }
 .estimateHeader { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; }
 .estimateHeader p { font-size: 12px; font-weight: 500; line-height: 1.5; }
 .estimateHeader div > span { display: block; margin-top: 4px; font-size: 11px; color: var(--text-body); line-height: 1.5; }

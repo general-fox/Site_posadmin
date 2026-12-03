@@ -1,5 +1,10 @@
 /* Keep the local surface above the shared marketing section in any CSS load order. */
-.section.section { --entrance-fade-duration: 700ms; --entrance-fade-stagger: 90ms; padding-block: calc(var(--section-space) / 2); background: var(--neutral); }
+.section.section {
+  --entrance-fade-duration: 700ms;
+  --entrance-fade-stagger: 90ms;
+  padding-block: calc(var(--section-space) / 2);
+  background: var(--neutral);
+}
 .fullHeading {
   grid-column: 1 / -1;
 }
@@ -34,7 +39,7 @@
   line-height: 1.5;
 }
 .stepper { display: grid; grid-template-columns: 44px 56px 44px; align-items: center; flex-shrink: 0; gap: 2px; }
-.stepper button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--neutral); color: var(--ink); cursor: pointer; transition: background-color .18s ease; }
+.stepper button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--neutral); color: var(--ink); cursor: pointer; transition: background-color var(--light-control-hover); }
 .stepper button:disabled { color: var(--text-muted); opacity: .65; cursor: not-allowed; }
 .stepper button:enabled:focus-visible { outline: 2px solid var(--action-focus); outline-offset: -2px; background: var(--surface-selected); color: var(--ink); }
 .stepper input { appearance: textfield; width: 100%; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--ink); text-align: center; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -58,10 +63,12 @@
 .toggleLabel { display: grid; justify-items: center; white-space: nowrap; }
 .toggleLabel > span { grid-area: 1 / 1; }
 .toggleLabelMeasure { visibility: hidden; font-weight: 500; }
-.toggle[aria-pressed="false"]:enabled { background: color-mix(in srgb, var(--action) 16%, var(--milk)); color: color-mix(in srgb, var(--action) 58%, var(--ink)); font-weight: 500; }
-.selected .toggle { background: var(--action); color: var(--action-ink); }
+.toggle[aria-pressed="false"]:enabled { background: color-mix(in srgb, var(--action) 16%, var(--milk)); color: color-mix(in srgb, var(--action) 58%, var(--ink)); font-weight: 500; transition: background-color var(--light-control-hover), color var(--light-control-ink); }
+.selected .toggle { background: var(--ink); color: var(--milk); }
 .toggle:hover:enabled { border: 0; text-decoration: none; background: var(--ink); color: var(--milk); }
-.section .module .toggle:focus-visible { outline: none; background: var(--ink); color: var(--milk); }
+.selected .toggle:hover:enabled { background: var(--dark-hover); }
+.section .module .toggle:focus-visible { outline: 2px solid var(--action-focus); background: var(--ink); color: var(--milk); }
+.section .selected .toggle:focus-visible { background: var(--dark-hover); }
 .toggle:disabled { background: var(--surface-muted); border: 0; color: var(--text-muted); cursor: not-allowed; }
 .onsiteSelection {
   display: flex;
@@ -73,7 +80,7 @@
   line-height: 1.5;
 }
 .onsiteSelection > span { min-width: 0; overflow-wrap: anywhere; }
-.editCity { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--neutral); color: var(--ink); cursor: pointer; }
+.editCity { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--neutral); color: var(--ink); cursor: pointer; transition: background-color var(--light-control-hover), color var(--light-control-hover); }
 .editCity:is(:hover, :focus-visible) { outline: none; background: var(--surface-selected); color: var(--action); }
 .editCity:disabled { opacity: .65; cursor: not-allowed; }
 .details {
@@ -119,10 +126,13 @@
 .summary > button { width: 100%; margin-bottom: 12px; padding-inline: 14px; }
 .feedback { font-size: 14px; color: var(--text-body); line-height: 1.65; }
 .feedback:not(:empty) { margin-top: 4px; }
+.estimateNote { font-size: var(--font-small); line-height: 1.5; color: var(--text-muted); }
+.feedback:not(:empty) + .estimateNote { margin-top: 12px; }
 .summary .liveDot::before { background: var(--action); }
-.summary > button { background: var(--action); color: var(--action-ink); }
+.summary > button { background: var(--ink); color: var(--milk); }
 .summary > button:nth-of-type(2) { background: var(--neutral); color: var(--ink); }
-.summary > button:hover, .summary > button:focus-visible { background: var(--ink); color: var(--milk); text-decoration: none; transform: none; }
+.summary > button:is(:hover, :focus-visible) { background: var(--ink); color: var(--milk); text-decoration: none; transform: none; }
+.summary > button:first-of-type:is(:hover, :active, :focus-visible) { background: var(--dark-hover); color: var(--milk); }
 .summary > button:disabled { background: var(--surface-selected); color: var(--text-muted); cursor: not-allowed; }
 @media (max-width: 1120px) { .calculator { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 24px; } .summary { padding: 24px; } .module { padding: 20px; } .workplaceRow { padding-inline: 20px; } }
 @media (max-width: 900px) {
@@ -156,4 +166,6 @@
 }
 @media (max-width: 440px) { .workplaceRow { padding-inline: 16px; } }
 @media (forced-colors: active) { .stepper input:enabled:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } }
-@media (prefers-reduced-motion: reduce) { .stepper button, .module, .toggle, .details summary svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .stepper button, .module, .toggle, .toggle[aria-pressed="false"]:enabled, .editCity, .details summary svg { transition: none; }
+}

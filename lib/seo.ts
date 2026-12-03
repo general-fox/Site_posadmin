@@ -75,6 +75,7 @@ export const organizationJsonLd = {
     telephone,
     contactType: "customer service",
     availableLanguage: ["ru"],
+    areaServed: { "@type": "Country", name: "Россия" },
   },
 };
 

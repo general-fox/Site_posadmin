@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type SyntheticEvent } from "react";
 import { LAUNCH_CONCEPTS, type LaunchConcept } from "@/lib/launch-concepts";
 import {
   PROJECT_CAPABILITIES, PROJECT_EQUIPMENT, PROJECT_REGISTER_LIMIT_NOTE, PROJECT_SCOPE_WORKS,
@@ -13,12 +13,21 @@ import { WorkplaceCount } from "./workplace-count";
 import ui from "./marketing.module.css";
 import styles from "./launch-section.module.css";
 
-const steps = [
-  { id: 0, label: "Заведение" },
-  { id: 1, label: "Работы" },
-  { id: 2, label: "Контакты" },
-] as const;
-type LaunchStep = (typeof steps)[number]["id"];
+const compactWizardQuery = "(width < 768px)";
+const mobileSteps = ["venue", "equipment", "works", "contacts"] as const;
+const desktopSteps = ["venue", "works", "contacts"] as const;
+type LaunchStep = (typeof mobileSteps)[number];
+const stepLabels = { venue: "Заведение", equipment: "Техника", works: "Работы", contacts: "Контакты" };
+
+function subscribeToCompactWizard(onChange: () => void) {
+  const media = window.matchMedia(compactWizardQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function isCompactWizard() {
+  return window.matchMedia(compactWizardQuery).matches;
+}
 
 function keepFormVisible(event: SyntheticEvent<HTMLDivElement>) {
   if (event.target instanceof Element && event.target.closest("input,button,select,textarea,label,summary")) {
@@ -27,43 +36,57 @@ function keepFormVisible(event: SyntheticEvent<HTMLDivElement>) {
 }
 
 export function LaunchSection() {
-  const [step, setStep] = useState<LaunchStep>(0);
+  const [step, setStep] = useState<LaunchStep>("venue");
   const [furthestStep, setFurthestStep] = useState(0);
   const [returningToStep, setReturningToStep] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [complete, setComplete] = useState(false);
   const [selection, setSelection] = useState(getDefaultProjectSelection);
+  const compact = useSyncExternalStore(subscribeToCompactWizard, isCompactWizard, () => false);
+  const steps = compact ? mobileSteps : desktopSteps;
+  const visibleStep = !compact && step === "equipment" ? "venue" : step;
+  const activePanel = visibleStep === "venue" || visibleStep === "equipment" ? "setup" : visibleStep;
+  const equipmentOnly = visibleStep === "equipment";
+  const stepIndex = steps.findIndex((id) => id === visibleStep);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const descriptionRef = useScrollReveal<HTMLParagraphElement>({ after: headingRef });
   const wizardRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useScrollReveal<HTMLDivElement>({ motion: "lift", blur: false, after: descriptionRef });
-  const firstVisitStep = returningToStep ? null : step;
-  const formatHeadingRef = useScrollReveal<HTMLHeadingElement>({ after: surfaceRef, active: firstVisitStep === 0, animateOnMount: true });
-  const formatRevealRef = useScrollReveal<HTMLElement>({ motion: "lift", blur: false, sequence: true, after: formatHeadingRef, active: firstVisitStep === 0, animateOnMount: true });
-  const worksHeadingRef = useScrollReveal<HTMLHeadingElement>({ after: surfaceRef, active: firstVisitStep === 1, animateOnMount: true });
-  const worksRevealRef = useScrollReveal<HTMLElement>({ motion: "lift", blur: false, sequence: true, after: worksHeadingRef, active: firstVisitStep === 1, animateOnMount: true });
-  const contactRevealRef = useScrollReveal<HTMLDivElement>({ motion: "lift", sequence: true, after: surfaceRef, active: firstVisitStep === 2, animateOnMount: true });
+  const firstVisitStep = returningToStep ? null : visibleStep;
+  const formatHeadingRef = useScrollReveal<HTMLHeadingElement>({ after: surfaceRef, active: firstVisitStep === "venue", animateOnMount: true });
+  const formatRevealRef = useScrollReveal<HTMLElement>({ motion: "lift", blur: false, sequence: true, after: formatHeadingRef, active: firstVisitStep === "venue", animateOnMount: true });
+  const equipmentHeadingRef = useScrollReveal<HTMLHeadingElement>({ after: surfaceRef, active: firstVisitStep === "equipment", animateOnMount: true });
+  const equipmentRevealRef = useScrollReveal<HTMLElement>({ motion: "lift", blur: false, sequence: true, after: equipmentHeadingRef, active: firstVisitStep === "equipment", animateOnMount: true });
+  const worksHeadingRef = useScrollReveal<HTMLHeadingElement>({ after: surfaceRef, active: firstVisitStep === "works", animateOnMount: true });
+  const worksRevealRef = useScrollReveal<HTMLElement>({ motion: "lift", blur: false, sequence: true, after: worksHeadingRef, active: firstVisitStep === "works", animateOnMount: true });
+  const contactRevealRef = useScrollReveal<HTMLDivElement>({ motion: "lift", sequence: true, after: surfaceRef, active: firstVisitStep === "contacts", animateOnMount: true });
   const moveFocus = useRef(false);
   const countId = useId();
 
   useEffect(() => {
     const wizard = wizardRef.current;
     if (!wizard || !moveFocus.current) return;
-    moveFocus.current = false;
-    const heading = wizard.querySelector<HTMLElement>(`#launch-step-title-${step}`);
-    heading?.focus({ preventScroll: true });
-    if (wizard.getBoundingClientRect().top < 84 || (heading && heading.getBoundingClientRect().bottom > window.innerHeight)) {
-      wizard.scrollIntoView({ block: "start", behavior: "instant" });
-    }
-  }, [step, wizardRef]);
+    const frame = requestAnimationFrame(() => {
+      moveFocus.current = false;
+      const heading = wizard.querySelector<HTMLElement>(`#launch-step-title-${activePanel}`);
+      if (wizard.getBoundingClientRect().top < 84 || (heading && heading.getBoundingClientRect().bottom > window.innerHeight)) {
+        wizard.scrollIntoView({ block: "start", behavior: "instant" });
+      }
+      heading?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activePanel, visibleStep]);
 
-  const goToStep = (nextStep: LaunchStep) => {
-    if (nextStep === step || submitting || complete) return;
+  const goToStep = (nextStep: LaunchStep | undefined) => {
+    if (!nextStep || nextStep === visibleStep || submitting || complete) return;
+    const nextPosition = mobileSteps.indexOf(nextStep);
     moveFocus.current = true;
-    setReturningToStep(nextStep <= furthestStep);
-    setFurthestStep((current) => Math.max(current, nextStep));
+    setReturningToStep(nextPosition <= furthestStep);
+    setFurthestStep((current) => Math.max(current, nextPosition));
     setStep(nextStep);
   };
+  const goToNextStep = () => goToStep(steps[stepIndex + 1]);
+  const goToPreviousStep = () => goToStep(steps[stepIndex - 1]);
 
   const changeConcept = (conceptId: LaunchConcept["id"]) => {
     setSelection((current) => ({ ...current, conceptId }));
@@ -79,18 +102,18 @@ export function LaunchSection() {
     selectedCapabilityIds: checked ? [...new Set([...(current.selectedCapabilityIds ?? []), id])] : (current.selectedCapabilityIds ?? []).filter((value) => value !== id),
   }));
 
-  const progressText = complete ? "Анкета отправлена" : `Шаг ${step + 1} из ${steps.length}`;
-  const goToWorks = () => goToStep(1);
+  const progressText = complete ? "Анкета отправлена" : `Шаг ${stepIndex + 1} из ${steps.length}`;
+  const getStepLabel = (id: LaunchStep) => compact && id === "venue" ? "Формат" : stepLabels[id];
 
   return (
     <section id="launch" className={`${ui.section} ${styles.section}`} aria-labelledby="launch-title">
       <div className={ui.shell}>
         <div className={ui.sectionHeader}>
           <SectionReveal>
-            <p className={ui.eyebrow}>Проект · автоматизация HoReCa</p>
-            <h2 ref={headingRef} id="launch-title" className={ui.heading}>Расчет автоматизации</h2>
+            <p className={ui.eyebrow}>Проект · автоматизация</p>
+            <h2 ref={headingRef} id="launch-title" className={ui.heading}>Расчет автоматизации r_keeper</h2>
           </SectionReveal>
-          <p ref={descriptionRef} className={ui.lead} data-scroll-reveal=""><RevealLines>Укажите оборудование, формат заведения и нужные работы. Менеджер подготовит смету и отправит её выбранным способом.</RevealLines></p>
+          <p ref={descriptionRef} className={ui.lead} data-scroll-reveal=""><RevealLines>Выберите формат заведения, укажите оборудование и нужные работы. Менеджер подготовит смету и отправит её выбранным способом.</RevealLines></p>
         </div>
 
         <div className={styles.wizard} ref={wizardRef} onClickCapture={keepFormVisible} onChangeCapture={keepFormVisible} onFocusCapture={keepFormVisible}>
@@ -102,14 +125,14 @@ export function LaunchSection() {
               aria-label="Заполнение анкеты"
               aria-valuemin={0}
               aria-valuemax={steps.length}
-              aria-valuenow={step + 1}
-              aria-valuetext={complete ? progressText : `${progressText}. ${steps[step].label}`}
+              aria-valuenow={stepIndex + 1}
+              aria-valuetext={complete ? progressText : `${progressText}. ${getStepLabel(visibleStep)}`}
             >{progressText}</div>
             <nav aria-label="Этапы анкеты">
               <ol className={styles.progressList}>
-                {steps.map(({ id, label }) => {
-                  const current = !complete && id === step;
-                  const visited = complete || id <= furthestStep;
+                {steps.map((id, index) => {
+                  const current = !complete && id === visibleStep;
+                  const visited = complete || mobileSteps.indexOf(id) <= furthestStep;
                   return (
                     <li key={id}>
                       <button
@@ -117,18 +140,18 @@ export function LaunchSection() {
                         data-button-reveal="off"
                         type="button"
                         aria-current={current ? "step" : undefined}
-                        aria-controls={`launch-step-${id}`}
+                        aria-controls={`launch-step-${id === "venue" || id === "equipment" ? "setup" : id}`}
                         data-state={current ? "current" : visited ? "visited" : "next"}
-                        data-filled={id <= step || complete}
+                        data-filled={index <= stepIndex || complete}
                         disabled={current || !visited || submitting || complete}
                         onClick={() => goToStep(id)}
                       >
                         <span className={styles.progressTrack} aria-hidden="true" />
                         <span className={styles.progressCaption}>
                           <span className={styles.stepNumber} aria-hidden="true">
-                            {visited && !current ? <UiIcon name="check" size={13} /> : id + 1}
+                            {visited && !current ? <UiIcon name="check" size={13} /> : index + 1}
                           </span>
-                          {label}
+                          {getStepLabel(id)}
                         </span>
                       </button>
                     </li>
@@ -139,11 +162,13 @@ export function LaunchSection() {
           </SectionReveal>
 
           <div className={styles.panels} data-step-return={returningToStep ? "" : undefined}>
-            <section id="launch-step-0" ref={formatRevealRef} className={`${styles.stage} ${styles.formatStage}`} inert={step !== 0} aria-labelledby="launch-step-title-0" data-scroll-reveal="">
-              <h3 ref={formatHeadingRef} id="launch-step-title-0" className={styles.stageTitle} tabIndex={-1} data-scroll-reveal=""><RevealWords>Каким будет ваше заведение?</RevealWords></h3>
-              <div className={styles.setupGrid}>
-                <fieldset className={styles.setupGroup} aria-describedby={`${countId}-equipment-hint`}>
-                  <legend data-reveal-item="">Оборудование</legend>
+            <section id="launch-step-setup" ref={equipmentOnly ? equipmentRevealRef : formatRevealRef} className={`${styles.stage} ${styles.formatStage}`} inert={activePanel !== "setup"} aria-labelledby="launch-step-title-setup" data-scroll-reveal="">
+              <h3 ref={equipmentOnly ? equipmentHeadingRef : formatHeadingRef} id="launch-step-title-setup" className={styles.stageTitle} tabIndex={-1} data-scroll-reveal="">
+                <RevealWords>{equipmentOnly ? "Какое оборудование нужно?" : "Каким будет ваше заведение?"}</RevealWords>
+              </h3>
+              <div className={styles.setupGrid} data-setup-step={equipmentOnly ? "equipment" : "venue"}>
+                <fieldset className={styles.setupGroup} data-setup-group="equipment" inert={compact && !equipmentOnly} aria-describedby={`${countId}-equipment-hint`}>
+                  <legend className={compact ? styles.srOnly : undefined} data-reveal-item={compact ? undefined : ""}>Оборудование</legend>
                   <p id={`${countId}-equipment-hint`} className={styles.setupHint} data-reveal-item="">Укажите количество.</p>
                   <div className={styles.equipmentList}>
                     {PROJECT_EQUIPMENT.map(({ id, label, hint, min, max }) => (
@@ -165,8 +190,8 @@ export function LaunchSection() {
                     ))}
                   </div>
                 </fieldset>
-                <fieldset className={styles.setupGroup}>
-                  <legend data-reveal-item="">Формат заведения</legend>
+                <fieldset className={styles.setupGroup} data-setup-group="venue" inert={equipmentOnly}>
+                  <legend className={compact ? styles.srOnly : undefined} data-reveal-item={compact ? undefined : ""}>Формат заведения</legend>
                   <p className={styles.setupHint} data-reveal-item="">Выберите концепцию — учтём её при подготовке сметы.</p>
                   <div className={styles.concepts}>
                     {LAUNCH_CONCEPTS.map((item) => (
@@ -183,12 +208,18 @@ export function LaunchSection() {
                 </fieldset>
               </div>
               <div className={styles.actions} data-reveal-item="" data-button-group="">
-                <button type="button" className={ui.primary} onClick={() => goToStep(1)}>Далее <UiIcon name="arrow-right" /></button>
+                {equipmentOnly && (
+                  <button type="button" className={`${ui.secondary} ${styles.back}`} aria-label="Назад" onClick={goToPreviousStep}>
+                    <UiIcon name="chevron-down" size={16} className="rotate-90" />
+                    <span className={styles.backLabel}>Назад</span>
+                  </button>
+                )}
+                <button type="button" className={ui.primary} onClick={goToNextStep}>Далее <UiIcon name="arrow-right" /></button>
               </div>
             </section>
 
-            <section id="launch-step-1" ref={worksRevealRef} className={styles.stage} inert={step !== 1} aria-labelledby="launch-step-title-1" data-scroll-reveal="">
-              <h3 ref={worksHeadingRef} id="launch-step-title-1" className={styles.stageTitle} tabIndex={-1} data-scroll-reveal=""><RevealWords>Какие работы нужны?</RevealWords></h3>
+            <section id="launch-step-works" ref={worksRevealRef} className={styles.stage} inert={activePanel !== "works"} aria-labelledby="launch-step-title-works" data-scroll-reveal="">
+              <h3 ref={worksHeadingRef} id="launch-step-title-works" className={styles.stageTitle} tabIndex={-1} data-scroll-reveal=""><RevealWords>Какие работы нужны?</RevealWords></h3>
               <fieldset className={styles.workList}>
                 <legend className={styles.srOnly}>Работы по автоматизации заведения</legend>
                 {PROJECT_SCOPE_WORKS.map((work) => {
@@ -217,18 +248,18 @@ export function LaunchSection() {
                 </div>
               </fieldset>
               <div className={styles.actions} data-reveal-item="" data-button-group="">
-                <button type="button" className={`${ui.secondary} ${styles.back}`} aria-label="Назад" onClick={() => goToStep(0)}>
+                <button type="button" className={`${ui.secondary} ${styles.back}`} aria-label="Назад" onClick={goToPreviousStep}>
                   <UiIcon name="chevron-down" size={16} className="rotate-90" />
                   <span className={styles.backLabel}>Назад</span>
                 </button>
-                <button type="button" className={ui.primary} onClick={() => goToStep(2)}>Далее <UiIcon name="arrow-right" /></button>
+                <button type="button" className={ui.primary} onClick={goToNextStep}>Далее <UiIcon name="arrow-right" /></button>
               </div>
             </section>
 
-            <div ref={contactRevealRef} className={styles.stage} inert={step !== 2} data-scroll-reveal="">
+            <div ref={contactRevealRef} className={styles.stage} inert={activePanel !== "contacts"} data-scroll-reveal="">
               <LaunchContactForm
                 selection={selection}
-                onBack={goToWorks}
+                onBack={goToPreviousStep}
                 onComplete={() => setComplete(true)}
                 onPendingChange={setSubmitting}
               />

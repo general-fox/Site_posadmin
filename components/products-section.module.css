@@ -1,174 +1,177 @@
-/* Keep the stack in ordinary document flow: sticky surfaces share one parent. */
-.section.section { padding-block: calc(var(--section-space) / 2); background: var(--neutral); }
-.productStack {
-  --product-header-top: 80px;
-  --product-heading-height: 112px;
-  --product-gap: 24px;
-  --product-card-gap: clamp(112px, 20svh, 224px);
-  --product-stack-step: 12px;
-  --product-sticky-start: calc(var(--product-header-top) + var(--product-heading-height) + var(--product-gap));
-  --product-card-height: max(380px, min(560px, calc(100svh - var(--product-sticky-start) - 32px)));
-  --product-preview-radius: 16px;
-  --product-preview-shadow: 0 12px 28px rgb(29 29 31 / 10%);
+.header { --entrance-advance: 0px; }
+.header .brandTitle { margin-top: 12px; }
+.headingLogo { display: inline-block; width: auto; max-width: 100%; height: .86em; vertical-align: -.13em; }
+.headingLogo path { stroke: var(--milk); stroke-width: .62px; stroke-linejoin: round; }
+
+.showcase {
+  max-width: var(--content-max);
+  margin-inline: auto;
+  scroll-margin-top: var(--product-anchor);
+  --products-header: 80px;
+  --product-anchor: calc(var(--products-header) + clamp(16px, 6svh, 64px));
+}
+@media (max-width: 1023px) {
+  .showcase { --products-header: 72px; }
+}
+.gallery {
   position: relative;
-  display: block;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: var(--section-gap);
+  margin-top: var(--section-gap);
+  isolation: isolate;
+  --slide-distance: min(12vw, 180px);
+  --lift-distance: 60px;
+}
+.step {
+  display: grid;
+  scroll-margin-top: var(--product-anchor);
+  --slide: calc(-1 * var(--slide-distance));
+  --tilt: -8deg;
+}
+.step:nth-child(even) {
+  --slide: var(--slide-distance);
+  --tilt: 8deg;
+}
+.productRow {
+  --card-padding: clamp(24px, 4vw, 48px);
+  display: grid;
+  align-items: center;
+  padding: var(--card-padding);
+  background: var(--neutral-surface);
+  border-radius: var(--card-radius);
   isolation: isolate;
 }
-.productHeading {
-  position: relative;
-  z-index: 10;
-  margin-bottom: var(--product-gap);
-  padding-block: 12px 16px;
-  background: var(--neutral);
-  opacity: var(--product-heading-opacity, 1);
-  pointer-events: none;
-}
-.productHeading h2 { margin-top: 12px; }
-.headingLogo { display: inline-block; width: auto; max-width: 100%; height: .86em; vertical-align: -.13em; }
-.headingLogo path { stroke: var(--neutral); stroke-width: .62px; stroke-linejoin: round; }
+.productRow[data-product-card="rezebra"] { background: var(--neutral-surface-top); }
+.productRow[data-product-card="foxcontrol"] { background: var(--neutral-surface-right); }
 
-.productTarget {
-  position: relative;
-  display: block;
-  width: 0;
-  height: 0;
-  scroll-margin-top: calc(var(--product-sticky-start) + var(--product-stack-offset, 0px));
-  pointer-events: none;
-}
-/* Targets stay in flow even when their following card is already stuck. */
-.productCard + .productTarget { top: var(--product-card-gap); }
-.productCard + .productTarget + .productCard { margin-top: var(--product-card-gap); }
-.productCard {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: clamp(20px, 3.3vw, 48px);
-  min-width: 0;
-  padding: clamp(20px, 3.2vw, 44px);
-  border-radius: 28px;
-  /* Keep the sticky stack opaque while only its surface changes colour. */
-  background: var(--neutral);
-}
-.productSurface {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: inherit;
-  background: var(--milk);
-  box-shadow: 0 4px 10px rgb(29 29 31 / 5%), inset 0 1px 0 rgb(29 29 31 / 4%);
-  --entrance-distance: 0px;
-  --entrance-advance: -32px;
-  --entrance-fade-duration: 480ms;
-}
-.secondProduct { --product-stack-offset: var(--product-stack-step); }
-.lastProduct { --product-stack-offset: calc(var(--product-stack-step) * 2); }
-.productCard.secondProduct { z-index: 2; }
-/* The final surface also covers the title if a fast scroll precedes a fade frame. */
-.productCard.lastProduct { z-index: 11; }
-
-.tabletCard {
-  grid-template-columns: minmax(0, .74fr) minmax(0, 1.26fr);
-  grid-template-rows: minmax(min-content, 1fr);
-  align-items: center;
-  height: var(--product-card-height);
-  min-height: min-content;
-}
-.productCopy { min-width: 0; max-width: 46ch; --entrance-fade-duration: 520ms; --entrance-distance: 6px; }
-.category { margin: 0 0 12px; color: var(--text-body); font-size: 14px; line-height: 1.4; }
-.productCopy h3 { margin: 0; font-size: clamp(36px, 4vw, 56px); font-weight: 500; line-height: 1.05; letter-spacing: -.045em; }
-.description { margin: 20px 0 28px; color: var(--text-body); font-size: 16px; line-height: 1.6; text-wrap: pretty; }
-.productActions { display: flex; flex-wrap: wrap; gap: 8px 12px; }
-.productCopy :is(a, button):focus-visible { background: var(--ink); color: var(--milk); }
-.reportLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  color: var(--action);
-  font-size: var(--font-small);
-  text-decoration: underline;
-  text-underline-offset: .22em;
-}
-.reportLink svg { flex: none; }
-@media (hover: hover) {
-  .reportLink:hover { color: var(--ink); }
-}
-.productCopy .reportLink:focus-visible {
-  background: transparent;
-  color: var(--action);
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-  border-radius: 3px;
-}
-.productCard :is(a, button, [tabindex="0"]) { scroll-margin-top: calc(var(--product-sticky-start) + var(--product-stack-offset, 0px)); scroll-margin-bottom: 16px; }
-
-.productVisual {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  padding: clamp(10px, 1.2vw, 16px);
-  border-radius: 20px;
+@keyframes product-scroll {
+  0% {
+    transform: translate(var(--slide), var(--lift-distance)) scale(.9) rotate(var(--tilt));
+    opacity: .1;
+    filter: blur(2px);
+  }
+  35%, 65% {
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
+  100% {
+    transform: translate(var(--slide), calc(-1 * var(--lift-distance))) scale(.9) rotate(calc(-1 * var(--tilt)));
+    opacity: .1;
+    filter: blur(2px);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .productHeading { position: sticky; top: var(--product-header-top); }
-  .productCard:not(.lastProduct) {
-    position: sticky;
-    /* Tall cards first scroll far enough to reveal their bottom. svh stays
-       stable while mobile browser toolbars expand or collapse. */
-    top: min(
-      calc(var(--product-sticky-start) + var(--product-stack-offset, 0px)),
-      calc(100svh - var(--product-measured-height, var(--product-card-height)) - 16px)
-    );
+  @supports (view-timeline-name: --product-view) and (animation-range: entry exit) {
+    /* Measure the card's slot so its rotation never changes the scroll timeline. */
+    .step {
+      view-timeline-name: --product-view;
+      view-timeline-inset: var(--products-header) 0px;
+    }
+    .productRow {
+      animation: product-scroll linear both;
+      animation-duration: auto;
+      animation-timeline: --product-view;
+      animation-range: entry exit;
+    }
   }
-  .productCard:has(:is(a, button, [tabindex="0"]):focus-visible) { z-index: 12; }
+  .gallery[data-scroll-fallback] .productRow {
+    animation: product-scroll 1s linear both paused;
+    animation-delay: var(--product-scroll-delay, 0s);
+  }
+  .productRow:has(:focus-visible) {
+    transform: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+  }
 }
 
-@media (max-width: 1023px) {
-  .productStack { --product-header-top: 72px; }
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  align-items: center;
+  column-gap: clamp(28px, 4vw, 64px);
+  row-gap: clamp(20px, 4svh, var(--section-gap));
 }
-@media (max-width: 767px) {
-  .productStack { --product-heading-height: 104px; --product-gap: 16px; --product-card-gap: clamp(80px, 15svh, 144px); --product-stack-step: 8px; }
-  .productHeading { padding-block: 10px 14px; }
-  .productHeading h2 { margin-top: 10px; }
-  .productCard { gap: 20px; padding: 22px; border-radius: 24px; }
-  .productCopy { max-width: none; }
-  .productVisual { padding: 0; border-radius: 16px; }
-  .productCopy h3 { font-size: clamp(32px, 8vw, 44px); }
-  .category { margin-bottom: 6px; }
-  .description { margin: 12px 0 16px; font-size: 15px; line-height: 1.5; }
+.copy { min-width: 0; }
+.category { color: var(--text-body); font-size: var(--font-small); font-weight: 500; line-height: 1.4; }
+.copy h3 {
+  margin: 8px 0 0;
+  font-size: clamp(38px, 4.6vw, 64px);
+  font-weight: 450;
+  line-height: 1.05;
+  letter-spacing: -.05em;
 }
-@media (max-width: 767px) and (orientation: portrait) {
-  .tabletCard {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(240px, 1fr);
-    align-items: start;
-    height: auto;
-    min-height: var(--product-card-height);
+.copy h3:focus { outline: none; }
+.description { max-width: 43ch; margin: 16px 0 0; color: var(--text-body); font-size: var(--font-body); line-height: 1.55; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.actions > * { max-width: 100%; }
+.actions :is(a, button):focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.lightAction:not(:hover, :focus-visible) { background: var(--milk); }
+
+.demoCredentials {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 6px;
+  color: var(--text-body);
+  font-size: var(--font-small);
+}
+
+.copyDemoCredential {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--light-control-hover), color var(--light-control-ink);
+}
+
+@media (hover: hover) {
+  .copyDemoCredential:hover { background: var(--milk); }
+}
+
+.demoCopyHint { flex-basis: 100%; }
+
+.visual {
+  --visual-ratio: 1.56;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: var(--visual-ratio);
+}
+
+@media (min-width: 721px) and (max-height: 780px) {
+  .productRow { --card-padding: clamp(24px, 4svh, 32px); }
+  .body { row-gap: 20px; }
+  .visual {
+    justify-self: end;
+    max-width: calc(max(280px, 100dvh - var(--products-header) - 168px) * var(--visual-ratio));
   }
 }
-@media (max-width: 360px) and (orientation: portrait) {
-  .productHeading h2 { font-size: 1.5rem; }
-  .tabletCard { padding: 18px 16px; gap: 14px; }
-  .tabletCard .description { margin-block: 10px 12px; }
+@media (max-width: 720px) {
+  .gallery { --slide-distance: min(12vw, 56px); --lift-distance: 36px; }
+  .productRow { --card-padding: clamp(16px, 5vw, 24px); }
+  .body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .header .brandTitle { margin-top: 6px; font-size: clamp(23px, 6.6vw, 32px); }
+  .description { margin-top: 12px; }
+  .actions { margin-top: 16px; }
+  .visual { justify-self: center; max-width: 490px; }
 }
-@media (max-height: 540px) and (orientation: landscape) {
-  .tabletCard { grid-template-rows: minmax(256px, 1fr); gap: 20px; padding: 16px 20px; height: auto; min-height: calc(100svh - 72px); }
-  .tabletCard h3 { font-size: 32px; }
-  .tabletCard .category { margin-bottom: 4px; }
-  .tabletCard .description { margin: 10px 0 12px; font-size: 14px; line-height: 1.4; }
-  /* A short landscape viewport has no room for a pinned title plus readable
-     cards. All content remains in normal flow, without an inner scroller. */
-  .productHeading, .productCard:not(.lastProduct) { position: relative; top: auto; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .productTarget { scroll-margin-top: calc(var(--product-header-top) + 16px); }
-}
-@media (prefers-reduced-motion: reduce), (max-height: 540px) and (orientation: landscape) {
-  .productStack { --product-card-gap: calc(var(--product-gap) * 3); }
+@media (max-width: 720px) and (max-height: 740px) {
+  .body { gap: 8px; }
+  .copy h3 { margin-top: 4px; font-size: 34px; }
+  .description { margin-top: 8px; }
+  .actions { margin-top: 12px; }
+  .actions :is(a, button) { min-height: 44px; padding: 10px 20px; }
+  .visual { max-width: min(100%, 40svh); }
 }

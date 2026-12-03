@@ -300,6 +300,7 @@ export function SupportPricingSection() {
             <button className={ui.primary} type="button" onClick={() => setCallbackOpen(true)}>Обсудить проект <ArrowRight /></button>
             <button className={ui.secondary} type="button" onClick={download} disabled={loading}>{loading ? "Готовим PDF…" : status === "error" ? "Повторить скачивание PDF" : "Скачать расчёт в PDF"} <UiIcon name="arrow-down" /></button>
             <p className={styles.feedback} role="status">{status === "demo" ? "В демоверсии можно проверить расчёт. Скачивание PDF будет доступно после запуска сайта на хостинге." : status === "changed" ? "Цены обновились. Проверьте новый расчёт и скачайте PDF ещё раз." : status === "success" ? "Расчёт готов. Файл отправлен на скачивание." : status === "error" ? "Не удалось создать PDF. Попробуйте ещё раз." : null}</p>
+            <p className={styles.estimateNote}>Расчёт предварительный и не является публичной офертой. Окончательную стоимость согласуем с вами при обсуждении проекта.</p>
           </aside>
         </div>
       </div>

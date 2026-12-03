@@ -1,11 +1,14 @@
 // Read-only smoke check against a running development or production server.
 // Usage: node scripts/check-seo.mjs http://127.0.0.1:3100
+// Staging built and started with SITE_NOINDEX=true: append --preview.
 import assert from "node:assert/strict";
 import http from "node:http";
 import https from "node:https";
 
 const origin = new URL(process.argv[2] ?? "http://127.0.0.1:3100");
 const canonicalOrigin = "https://posadmin.ru";
+const preview = process.argv.includes("--preview");
+const publicPaths = ["/", "/contacts"];
 const get = (path, options = {}) => fetch(new URL(path, origin), { signal: AbortSignal.timeout(60000), ...options });
 // A metadata-limited crawler gets the complete metadata in the document head.
 const getPage = (path) => get(path, { headers: { "user-agent": "Twitterbot" } });
@@ -33,13 +36,13 @@ const sitemapResponse = await get("/sitemap.xml");
 assert.equal(sitemapResponse.status, 200, "sitemap status");
 const xml = await sitemapResponse.text();
 const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => decode(url));
-assert.deepEqual(urls.map((url) => new URL(url).pathname).sort(), ["/", "/contacts"], "public canonical pages");
+assert.deepEqual(urls.map((url) => new URL(url).pathname).sort(), preview ? [] : publicPaths, "public canonical pages; preview sitemap empty");
 assert.ok(urls.every((url) => !new URL(url).pathname.startsWith("/services")), "retired service catalogue excluded from sitemap");
 assert.equal(new Set(urls).size, urls.length, "no duplicate sitemap URLs");
 urls.forEach((url) => assert.equal(new URL(url).origin, canonicalOrigin));
 
-const pages = await Promise.all(urls.map(async (url) => {
-  const path = new URL(url).pathname;
+const pages = await Promise.all(publicPaths.map(async (path) => {
+  const url = new URL(path, canonicalOrigin).href;
   const response = await getPage(path);
   assert.equal(response.status, 200, `${path}: HTTP 200`);
   const html = await response.text();
@@ -53,8 +56,10 @@ const pages = await Promise.all(urls.map(async (url) => {
   assert.ok(title && title.includes("Posadmin"), `${path}: descriptive branded title`);
   const description = meta(head, "description");
   assert.ok(description && description.length >= 60, `${path}: description`);
-  assert.ok(!tags(head, "meta").some((tag) => ["robots", "googlebot"].includes(tag.name) && /noindex/.test(tag.content)), `${path}: indexable`);
-  assert.ok(!/noindex/.test(response.headers.get("x-robots-tag") ?? ""), `${path}: indexable headers`);
+  for (const name of ["robots", "googlebot"]) {
+    assert.equal(/\bnoindex\b/.test(meta(head, name) ?? ""), preview, `${path}: ${name} indexing policy`);
+  }
+  assert.equal(/\bnoindex\b/.test(response.headers.get("x-robots-tag") ?? ""), preview, `${path}: indexing header policy`);
   assert.equal(new URL(meta(head, "og:url")).href, url, `${path}: OG canonical`);
   assert.equal(meta(head, "og:title"), decode(title), `${path}: OG title`);
   assert.equal(meta(head, "twitter:card"), "summary_large_image");
@@ -64,6 +69,10 @@ const pages = await Promise.all(urls.map(async (url) => {
   assert.equal(entities.filter((value) => value["@type"] === "Organization").length, 1, `${path}: one organization`);
   assert.equal(entities.filter((value) => value["@type"] === "WebSite").length, 1, `${path}: one website`);
   if (path === "/") {
+    const webpage = entities.filter((value) => value["@type"] === "WebPage");
+    assert.equal(webpage.length, 1, "homepage: one WebPage entity");
+    assert.equal(new URL(webpage[0].url).href, url, "homepage: structured canonical URL");
+    assert.equal(webpage[0].isPartOf?.["@id"], `${canonicalOrigin}/#website`, "homepage: belongs to website");
     const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
     const launch = sectionMarkup(markup, "launch");
     const renderedText = (section) => decode(section.replace(/<[^>]*>/g, " "));
@@ -144,13 +153,21 @@ await Promise.all([...downloads].map(async (path) => {
 const robots = await (await get("/robots.txt")).text();
 assert.match(robots, /Allow: \//);
 assert.match(robots, /Disallow: \/api\//);
-assert.match(robots, /Sitemap: https:\/\/posadmin\.ru\/sitemap\.xml/);
+assert.match(robots, /Disallow: \/admin/);
+assert.ok(!/^Disallow:\s*\/\s*$/m.test(robots), "public pages crawlable so robots can read indexing metadata");
+if (preview) {
+  assert.doesNotMatch(robots, /^(?:Sitemap|Host):/m, "preview does not advertise production sitemap or host");
+} else {
+  assert.match(robots, /Sitemap: https:\/\/posadmin\.ru\/sitemap\.xml/);
+}
 assert.ok(!robots.includes("Disallow: /_next"), "CSS/JS crawlable");
 
 for (const path of ["/missing-seo-check", "/services/missing-seo-check"]) {
   const response = await get(path);
   assert.equal(response.status, 404, `${path}: real 404`);
-  assert.ok(tags(await response.text(), "meta").some((tag) => tag.name === "robots" && /noindex/.test(tag.content)), `${path}: noindex`);
+  const html = await response.text();
+  assert.ok(tags(html, "meta").some((tag) => tag.name === "robots" && /noindex/.test(tag.content)), `${path}: noindex`);
+  assert.equal(tags(html, "link").filter((tag) => tag.rel === "canonical").length, 0, `${path}: no inherited canonical`);
 }
 const legacyDestinations = {
   "/about": "/#about",
@@ -185,6 +202,12 @@ const trailing = await get("/services/", { redirect: "manual" });
 assert.equal(trailing.status, 308, "trailing slash normalized");
 const api = await get("/api/callback");
 assert.match(api.headers.get("x-robots-tag") ?? "", /noindex/, "API noindex header (read-only GET)");
+const admin = await getPage("/admin");
+assert.equal(admin.status, 200, "admin login available");
+assert.match(admin.headers.get("x-robots-tag") ?? "", /noindex/, "admin noindex header");
+const adminHtml = await admin.text();
+assert.match(meta(adminHtml, "robots") ?? "", /noindex/, "admin noindex metadata");
+assert.equal(tags(adminHtml, "link").filter((tag) => tag.rel === "canonical").length, 0, "admin has no inherited canonical");
 const image = await get("/opengraph-image");
 assert.equal(image.status, 200, "OG image generated");
 assert.match(image.headers.get("content-type") ?? "", /image\/png/);
@@ -192,4 +215,4 @@ const bytes = new DataView(await image.arrayBuffer());
 assert.equal(bytes.getUint32(16), 1200, "OG width");
 assert.equal(bytes.getUint32(20), 630, "OG height");
 assert.equal((await get("/icon.svg")).status, 200, "site icon");
-console.log(`SEO checks passed: ${pages.length} pages, metadata, SSR, structured data, internal links, robots, sitemap, redirects, 404, API headers, OG image.`);
+console.log(`SEO checks passed (${preview ? "preview/noindex" : "indexable"}): ${pages.length} pages, metadata, SSR, structured data, internal links, robots, sitemap, redirects, 404, admin/API headers, OG image.`);

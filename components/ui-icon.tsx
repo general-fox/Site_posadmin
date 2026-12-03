@@ -8,6 +8,7 @@ const paths = {
   "arrow-down": "M12 4v16m-6-6 6 6 6-6",
   "chevron-down": "m6 9 6 6 6-6",
   download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+  copy: "M9 8h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1ZM16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3",
 } as const;
 
 type UiIconProps = {

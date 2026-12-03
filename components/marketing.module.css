@@ -10,16 +10,17 @@
 .sectionHeader { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,.9fr); align-items: end; gap: 64px; margin-bottom: 48px; }
 .primary, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; padding: 14px 24px; border-radius: 999px; font-size: var(--font-body); font-weight: var(--control-font-weight); line-height: 1.4; cursor: pointer; transition: background .2s, color .2s; }
 .primary, .secondary, .textLink { letter-spacing: var(--control-letter-spacing); font-variation-settings: normal; font-optical-sizing: auto; }
-.primary { background: var(--action); color: var(--action-ink); border: 0; }
-.primary:hover { background: var(--ink); color: var(--milk); border: 0; }
-.primary:active { background: var(--ink); color: var(--milk); border: 0; }
-.secondary { background: var(--neutral); border: 0; color: var(--ink); }
+.primary { background: var(--ink); color: var(--milk); border: 0; }
+.primary:not(:disabled):is(:hover, :active) { background: var(--dark-hover); color: var(--milk); }
+.secondary { background: var(--neutral); border: 0; color: var(--ink); transition: background-color var(--light-control-hover), color var(--light-control-ink); }
 .secondary:hover { background: var(--ink); color: var(--milk); border: 0; }
 .primary:disabled, .secondary:disabled { background: var(--surface-muted); border: 0; color: var(--text-muted); cursor: not-allowed; transform: none; }
-.textLink { display: inline-flex; align-items: center; justify-content: center; gap: 12px; width: fit-content; max-width: 100%; min-height: 48px; padding: 14px 24px; border: 0; border-radius: 999px; background: var(--neutral); color: var(--ink); font-size: 14px; font-weight: var(--control-font-weight); line-height: 1.4; text-align: center; text-decoration: none; cursor: pointer; transition: background .2s, color .2s; }
+.textLink { display: inline-flex; align-items: center; justify-content: center; gap: 12px; width: fit-content; max-width: 100%; min-height: 48px; padding: 14px 24px; border: 0; border-radius: 999px; background: var(--neutral); color: var(--ink); font-size: 14px; font-weight: var(--control-font-weight); line-height: 1.4; text-align: center; text-decoration: none; cursor: pointer; transition: background-color var(--light-control-hover), color var(--light-control-ink); }
 .textLink > svg { flex-shrink: 0; }
 .textLink:hover { text-decoration: none; background: var(--surface-selected); color: var(--ink); }
 .section :is(button,a,input,summary):focus-visible { outline: none; background: var(--ink); color: var(--milk); text-decoration: none; }
+.primary:focus-visible,
+.section .primary:focus-visible { outline: 2px solid var(--action-focus); outline-offset: 3px; background: var(--dark-hover); color: var(--milk); }
 .badge { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 0; border-radius: 6px; color: var(--text-olive); font-size: var(--font-label); font-weight: 500; white-space: nowrap; }
 @media (max-width: 1000px) { .sectionHeader { gap: 32px; } }
 @media (min-width: 768px) { .primary, .secondary, .textLink { font-size: 15px; } }

@@ -1,131 +1,143 @@
-.scene { --drawer-width: 34%; position: relative; width: 100%; height: 100%; background: #454545; }
-.plan {
-  display: block;
+.scene {
+  --booking-space: clamp(44px, 11cqw, 72px);
+  position: relative;
   width: 100%;
   height: 100%;
-  margin-left: auto;
-  background: #454545;
+  container-type: size;
+  color: var(--ink);
   font-family: var(--font-inter), Arial, sans-serif;
   font-variant-numeric: tabular-nums;
 }
-.scene[data-plan-inset="true"] .plan { width: calc(100% - var(--drawer-width)); }
 
-.tableNumber, .time { font-size: 18px; }
-.roundTime { font-size: 15px; }
-
-@container (max-width: 400px) {
-  .scene { --drawer-width: 37%; }
-  .tableNumber, .time, .roundTime { font-size: 21px; }
-  /* Use the aisle for longer times when a round tabletop is too narrow. */
-  .roundTime { transform: translateY(40px); fill: #F6F7F8; }
+.planArea {
+  position: absolute;
+  inset: 0 0 var(--booking-space);
+  display: grid;
+  place-items: center;
+  container-type: size;
 }
+
+.planCanvas {
+  position: relative;
+  width: min(100%, calc((100cqh - 2px) * 2.4));
+  aspect-ratio: 600 / 250;
+}
+.plan { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.chairs { fill: #bfb7a9; }
+.tableDepth { fill: #cec6b8; }
+.tableSurface { fill: #ede8df; stroke: #f7f4ed; stroke-width: 1.5; }
+.tableNumber { fill: #34312c; font-size: 26px; font-weight: 650; }
+.tableTime { fill: #274c85; font-size: 20px; font-weight: 630; }
+[data-booked="true"] .tableDepth { fill: #b9c9e6; }
+[data-booked="true"] .tableSurface { fill: #dbe7fc; stroke: #f0f5ff; }
+[data-booked="true"] .tableNumber { fill: #234779; font-size: 23px; }
+[data-selected="true"] .tableSurface { fill: var(--action); stroke: #477df3; }
+[data-selected="true"] .tableDepth { fill: #164ab9; }
+[data-selected="true"] :is(.tableNumber, .tableTime) { fill: var(--milk); }
 
 .tableButton { cursor: pointer; outline: none; }
-.selectionRing {
-  fill: none;
-  stroke: #a9caff;
-  stroke-width: 3;
-  opacity: 0;
-}
-.tableButton[aria-expanded="true"] .selectionRing,
-.tableButton:focus-visible .selectionRing { opacity: 1; }
-.tableButton:focus-visible .selectionRing { stroke: white; stroke-dasharray: 5 3; }
+.selectionRing { fill: none; stroke: var(--action); stroke-width: 2; opacity: 0; }
+.tableButton:focus-visible .selectionRing { opacity: 1; stroke-dasharray: 4 3; }
 @media (hover: hover) {
   .tableButton:hover .selectionRing { opacity: 1; }
 }
-.tapWave, .tapPoint {
+
+.tableFace, .tapWave, .tapPoint { transform-box: fill-box; transform-origin: center; }
+.tapWave, .tapPoint { opacity: 0; }
+.tapWave { fill: var(--action); fill-opacity: .12; stroke: var(--action); stroke-width: 2; }
+.tapPoint { fill: var(--action); stroke: var(--milk); stroke-width: 2; }
+
+.cursor {
+  position: absolute;
+  z-index: 1;
   opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
+  pointer-events: none;
+  translate: 10cqw 23cqh;
 }
-.tapWave { fill: #fff; fill-opacity: .2; stroke: #fff; stroke-width: 2.5; }
-.tapPoint { fill: white; stroke: #344459; stroke-width: 1.75; }
-.tableFace { transform-box: fill-box; transform-origin: center; }
+.cursor[data-stage="aiming"], .cursor[data-stage="pressing"] { opacity: 1; translate: 0 0; }
+.cursor[data-stage="open"] { translate: 0 0; }
 
 .panel {
   position: absolute;
-  inset: 0 auto 0 0;
+  z-index: 2;
+  inset: auto 2% 2px auto;
   display: grid;
-  align-content: start;
-  gap: clamp(3px, .7cqw, 6px);
-  width: var(--drawer-width);
-  padding: clamp(4px, 1.1cqw, 7px);
-  background: #36383b;
-  color: #fff;
-  font-family: var(--font-inter), Arial, sans-serif;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(6px, 1.35cqw, 10px);
+  width: min(calc(100% - 4%), 338px);
+  padding: clamp(6px, 1.5cqw, 9px);
+  border-radius: clamp(9px, 2cqw, 13px);
+  background: var(--ink);
+  box-shadow: 0 6px 16px rgb(29 29 31 / 13%);
+  color: var(--milk);
+  opacity: 0;
   visibility: hidden;
-  transform: translateX(-100%);
+  transform: translate(-16px, 4px);
 }
-.panel[data-open="true"] { visibility: visible; transform: translateX(0); }
-.panelHeader { display: flex; align-items: center; justify-content: space-between; padding-left: 3px; color: #e3e5e7; font-size: clamp(10px, 2.5cqw, 14px); }
-.bookingCard {
+.panel[data-open="true"] { opacity: 1; visibility: visible; transform: translate(0, 0); }
+
+.confirmationMark {
   display: grid;
-  gap: clamp(5px, 1.3cqw, 9px);
-  padding: clamp(6px, 1.6cqw, 10px);
-  border-radius: clamp(4px, 1.1cqw, 7px);
-  background: #4a4c4e;
-  font-size: clamp(10px, 2.3cqw, 13px);
+  place-items: center;
+  width: clamp(20px, 4.4cqw, 28px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--action);
 }
-.bookingHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 5px; }
-.bookingHeading strong { font-size: clamp(11px, 2.55cqw, 15px); font-weight: 600; }
-.bookingHeading time { font-weight: 600; }
-.seating { display: flex; flex-wrap: wrap; gap: 2px 8px; }
-.seating span { white-space: nowrap; }
-.guests { display: flex; align-items: center; gap: 4px; }
-.guests svg { width: 1.2em; height: 1.2em; flex: none; }
-.guestNote {
-  border-radius: 4px;
-  background: #f2aa36;
-  padding: 3px 5px;
-  color: #2b210f;
-  font-size: clamp(9px, 2.1cqw, 12px);
-  font-weight: 600;
+.confirmationMark svg { width: 57%; height: auto; }
+.bookingCopy { min-width: 0; }
+.bookingCopy strong {
+  display: block;
+  font-size: clamp(10px, 2.35cqw, 14px);
+  font-weight: 650;
+  line-height: 1.25;
+}
+.bookingCopy p {
+  margin: 3px 0 0;
+  color: #d4d4d7;
+  font-size: clamp(9px, 1.9cqw, 12px);
   line-height: 1.2;
 }
+.bookingTime { font-size: clamp(15px, 4.1cqw, 23px); font-weight: 650; line-height: 1; white-space: nowrap; }
 .close {
   display: grid;
   place-items: center;
-  width: clamp(24px, 6cqw, 34px);
-  height: clamp(24px, 6cqw, 34px);
+  width: clamp(26px, 5cqw, 34px);
+  height: clamp(30px, 5.5cqw, 34px);
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 5px;
   background: transparent;
-  color: #e3e7ed;
-  cursor: pointer;
+  color: #e5e5e7;
 }
-.close:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+.close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+@media (max-width: 720px) {
+  .panel { inset-inline: 0; width: 100%; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .plan { transition: width .28s ease-in; }
-  .scene[data-plan-inset="true"] .plan { transition: width .42s cubic-bezier(.2,.75,.2,1); }
-  .tableArt[data-pressed="true"],
-  :global([data-preview-state="playing"]) .scene[data-manual="false"] .tableArt[data-demo="true"] {
-    & .tableFace { animation: pressTable .48s ease-in-out var(--press-delay, 0s) both; }
-    & .tapWave { animation: spreadTouch .68s ease-out var(--press-delay, 0s) both; }
-    & .tapPoint { animation: touchPoint .48s ease-out var(--press-delay, 0s) both; }
-  }
-  :global([data-preview-state="playing"]) .scene[data-manual="false"] .tableArt[data-demo="true"] { --press-delay: .92s; }
-  .panel {
-    transition: transform .28s ease-in, visibility 0s .28s;
-  }
-  .panel[data-open="true"] {
-    transition: transform .42s cubic-bezier(.2,.75,.2,1), visibility 0s;
-  }
+  .cursor { transition: opacity 130ms ease-out, translate 500ms cubic-bezier(.25, .75, .3, 1); }
+  .cursor[data-stage="resting"], .cursor[data-stage="open"] { transition: opacity 130ms ease-out; }
+  .tableArt[data-pressed="true"] .tableFace { animation: pressTable 310ms ease-in-out both; }
+  .tableArt[data-pressed="true"] .tapWave { animation: spreadTouch 340ms ease-out both; }
+  .tableArt[data-pressed="true"] .tapPoint { animation: touchPoint 310ms ease-out both; }
+  .panel { transition: transform 230ms ease-in, opacity 170ms ease-in, visibility 0s 230ms; }
+  .panel[data-open="true"] { transition: transform 340ms cubic-bezier(.2, .75, .2, 1), opacity 235ms ease-out, visibility 0s; }
 }
 
 @keyframes pressTable {
   0%, 100% { transform: scale(1); }
-  35%, 55% { transform: scale(.86); }
+  40%, 60% { transform: scale(.88); }
 }
 @keyframes spreadTouch {
-  0% { opacity: 0; transform: scale(.4); }
-  25% { opacity: 1; }
-  100% { opacity: 0; transform: scale(2.6); }
+  0% { opacity: 0; transform: scale(.45); }
+  28% { opacity: 1; }
+  100% { opacity: 0; transform: scale(2.35); }
 }
 @keyframes touchPoint {
   0%, 100% { opacity: 0; }
-  18%, 64% { opacity: 1; }
+  22%, 62% { opacity: 1; }
 }

@@ -9,7 +9,7 @@ export const PROJECT_EQUIPMENT = [
   { id: "registers", label: "Кассовые станции", hint: "Рабочие места кассиров", min: PROJECT_REGISTER_MIN, max: PROJECT_REGISTER_MAX, defaultValue: 1 },
   { id: "waiterStations", label: "Станции официантов", hint: "Рабочие места для приёма заказов", min: 0, max: MAX_ONLINE_WORKPLACES, defaultValue: 0 },
   { id: "receiptPrinters", label: "Чековые принтеры", hint: "Для бара и кухни — общее количество", min: 0, max: 20, defaultValue: 0 },
-  { id: "labelPrinters", label: "Принтеры этикеток", hint: "Для доставки", min: 0, max: 10, defaultValue: 1 },
+  { id: "labelPrinters", label: "Принтеры этикеток", hint: "Для доставки", min: 0, max: 10, defaultValue: 0 },
   { id: "kitchenScreens", label: "Экраны повара", hint: "Для отображения заказов на кухне", min: 0, max: 20, defaultValue: 0 },
 ] as const;
 

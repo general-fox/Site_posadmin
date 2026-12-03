@@ -1,225 +1,37 @@
 .scene {
-  --graphite: #292c32;
-  position: absolute;
-  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--ink);
+  fill: currentColor;
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
-.composition {
-  position: absolute;
-  inset: 0;
-  width: min(100%, 320px);
-  margin-inline: auto;
-}
+.sheet { fill: var(--milk); }
+.ghostPanel { fill: #e8ebef; }
+.ghostDot { fill: #9da8b9; }
+.ghostTitle { fill: #626c7a; font-size: 11px; font-weight: 500; }
+.loyaltyBackground { opacity: .8; }
+.bookingBackground { opacity: .66; }
 
-.artLabel {
-  font-size: clamp(9px, 3.4cqw, 12px);
-  font-weight: 500;
-  line-height: 1.15;
-  white-space: nowrap;
-}
+.label { font-size: 14px; font-weight: 600; }
+.detail { fill: var(--text-body); font-size: 12px; font-weight: 450; letter-spacing: 0; }
+.balance { font-size: 41px; font-weight: 550; letter-spacing: -1.7px; }
+.discount { font-size: 31px; font-weight: 560; letter-spacing: -1px; }
+.ticket { fill: #e9effc; }
+.ticketStub { fill: #d6e3fa; }
 
-.artValue {
-  font-size: clamp(24px, 9.5cqw, 34px);
-  font-weight: 650;
-  letter-spacing: -.045em;
-  line-height: 1;
-  white-space: nowrap;
-}
+.selected { fill: #252831; }
+.indicator { fill: var(--action); }
+.selectedTitle, .bookingTime { fill: var(--milk); font-weight: 550; }
+.selectedTitle { font-size: 14px; }
+.selectedDetail { fill: #cfdae7; font-size: 11px; }
+.bookingTime { font-size: 22px; letter-spacing: -.5px; }
 
-.floorPlan {
-  position: absolute;
-  inset: 8% 8% auto auto;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  width: 71%;
-  max-height: 84%;
-  aspect-ratio: 1.6;
-  padding: clamp(7px, 3cqw, 11px);
-  rotate: 4deg;
-  border-radius: 13px;
-  background: var(--graphite);
-  color: #f7f8fa;
-}
-
-.floorTables {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: clamp(4px, 1.8cqw, 7px);
-  padding: clamp(4px, 1.9cqw, 7px);
-  border-radius: 7px;
-  background: #3a404a;
-}
-
-.tableSeat {
-  --table-height: clamp(16px, 6.7cqw, 22px);
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-.tableSeat::before, .tableSeat::after {
-  position: absolute;
-  left: 50%;
-  width: clamp(6px, 2.4cqw, 9px);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: #a3aab4;
-  content: "";
-}
-.tableSeat::before { top: calc(50% - var(--table-height) / 2); }
-.tableSeat::after { top: calc(50% + var(--table-height) / 2); }
-
-.table {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: clamp(19px, 9cqw, 29px);
-  height: var(--table-height);
-  border-radius: 5px;
-  background: #d7d9de;
-  color: #282d34;
-}
-
-.tableNumber {
-  display: block;
-  height: clamp(9px, 3.6cqw, 13px);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.65;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.table[data-round="true"] { width: auto; aspect-ratio: 1; border-radius: 50%; }
-.table[data-booked="true"] { background: var(--action); color: #fff; }
-
-.reservationSlip {
-  position: absolute;
-  inset: auto auto 12% 7%;
-  display: grid;
-  gap: 3px;
-  width: 45%;
-  max-width: 134px;
-  padding: clamp(8px, 3.15cqw, 11px);
-  rotate: -6deg;
-  border-radius: 12px;
-  background: var(--milk);
-}
-
-.reservationSlip > :last-child { color: var(--text-body); }
-.reservationStatus { display: flex; align-items: center; gap: 4px; }
-.reservationStatus::before {
-  width: 5px;
-  height: 5px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--action);
-  content: "";
-}
-
-.memberPass {
-  position: absolute;
-  inset: 50% auto auto 8%;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  width: min(68%, 208px);
-  aspect-ratio: 1.62;
-  padding: clamp(9px, 3.9cqw, 15px);
-  translate: 0 -50%;
-  rotate: -5deg;
-  border-radius: 14px;
-  background: var(--milk);
-}
-
-.passLabel, .balance {
-  display: flex;
-  align-items: center;
-  gap: clamp(4px, 1.6cqw, 6px);
-  font-size: clamp(10px, 3.8cqw, 13px);
-  font-weight: 500;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.passLabel svg { flex: none; width: clamp(16px, 6cqw, 21px); height: auto; }
-.balance { align-self: center; align-items: baseline; margin-bottom: 4px; color: var(--text-body); }
-.balance strong { color: var(--ink); }
-.barcode { display: block; width: clamp(51px, 27cqw, 86px); color: var(--ink); }
-
-.coupon {
-  --stub-width: clamp(17px, 7cqw, 25px);
-  --tear-line: calc(100% - var(--stub-width));
-  position: absolute;
-  inset: auto 5% 10% auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--stub-width);
-  width: clamp(90px, 42%, 132px);
-  overflow: hidden;
-  rotate: 6deg;
-  border-radius: 11px;
-  background: #dfe5ed;
-  mask:
-    radial-gradient(circle at var(--tear-line) 0, transparent 3.5px, #000 4px) top / 100% 51% no-repeat,
-    radial-gradient(circle at var(--tear-line) 100%, transparent 3.5px, #000 4px) bottom / 100% 51% no-repeat;
-}
-
-.couponMain { display: grid; gap: 3px; padding: clamp(8px, 3cqw, 11px); }
-.couponStub { border-inline-start: 1px dashed #8f9bab; background: #d0d9e5; }
-.coupon strong { font-size: clamp(22px, 8.2cqw, 28px); }
-
-.receipt {
-  --tooth-height: clamp(4px, 1.7cqw, 6px);
-  --tooth-root: calc(100% - var(--tooth-height));
-  position: absolute;
-  inset: 14% auto auto 10%;
-  display: grid;
-  gap: 4px;
-  width: 61%;
-  max-width: 183px;
-  padding: clamp(9px, 3.7cqw, 13px);
-  padding-bottom: calc(clamp(9px, 3.7cqw, 13px) + var(--tooth-height));
-  rotate: -6deg;
-  border-radius: 11px 11px 0 0;
-  background: var(--milk);
-  clip-path: polygon(
-    0 0, 100% 0,
-    100% var(--tooth-root), 96.875% 100%, 93.75% var(--tooth-root), 90.625% 100%,
-    87.5% var(--tooth-root), 84.375% 100%, 81.25% var(--tooth-root), 78.125% 100%,
-    75% var(--tooth-root), 71.875% 100%, 68.75% var(--tooth-root), 65.625% 100%,
-    62.5% var(--tooth-root), 59.375% 100%, 56.25% var(--tooth-root), 53.125% 100%,
-    50% var(--tooth-root), 46.875% 100%, 43.75% var(--tooth-root), 40.625% 100%,
-    37.5% var(--tooth-root), 34.375% 100%, 31.25% var(--tooth-root), 28.125% 100%,
-    25% var(--tooth-root), 21.875% 100%, 18.75% var(--tooth-root), 15.625% 100%,
-    12.5% var(--tooth-root), 9.375% 100%, 6.25% var(--tooth-root), 3.125% 100%,
-    0 var(--tooth-root)
-  );
-}
-
-.receiptHeading { font-size: clamp(12px, 4.5cqw, 16px); font-weight: 650; line-height: 1.15; }
-.receiptTotals { display: grid; gap: 2px; margin: 0; font-size: clamp(10px, 3.7cqw, 13px); line-height: 1.2; }
-.receiptTotals > div { display: flex; justify-content: space-between; gap: 6px; }
-.receiptTotals dt { color: var(--text-body); }
-.receiptTotals dd { margin: 0; font-weight: 550; white-space: nowrap; }
-
-.operationAlert {
-  position: absolute;
-  inset: auto 8% 7% auto;
-  display: grid;
-  gap: 4px;
-  width: 54%;
-  max-width: 168px;
-  padding: clamp(8px, 3.3cqw, 12px);
-  rotate: 6deg;
-  border-radius: 12px;
-  background: var(--graphite);
-  color: #fff;
-}
-
-.delta { display: flex; align-items: center; gap: 5px; }
-.delta > svg { flex: none; color: #b9cff9; }
-.delta strong { font-size: clamp(19px, 8.4cqw, 28px); }
-.operationAlert > .artLabel { color: #e3e5e8; }
+.window { fill: #f9fafc; }
+.windowChrome { fill: #a4afbe; opacity: .72; }
+.operationsRow { fill: #eaf0fd; }
+.operationsBackground { opacity: .61; }
+.change { fill: #234a98; font-size: 22px; font-weight: 620; letter-spacing: -.6px; }

@@ -43,7 +43,7 @@ test("legacy estimates retain their original base work and repeatable totals for
     const estimate = calculateProjectEstimate(selection);
     assert.equal(estimate.concept, concept);
     assert.equal(estimate.registers, 1);
-    assert.deepEqual(estimate.equipment.map(({ quantity }) => quantity), [1, 0, 0, 1, 0]);
+    assert.deepEqual(estimate.equipment.map(({ quantity }) => quantity), [1, 0, 0, 0, 0]);
     assert.deepEqual(selection.selectedWorkIds, baseIds);
     assert.deepEqual(selection.selectedCapabilityIds, []);
     assert.deepEqual(estimate.capabilities, []);
@@ -69,8 +69,10 @@ test("the questionnaire defaults to no work and keeps each of the six services i
   assert.equal(new Set(PROJECT_SCOPE_WORKS.map(({ title }) => title)).size, 6);
   for (const { id } of LAUNCH_CONCEPTS) {
     const selection = getDefaultQuestionnaireSelection(id);
+    const scope = getProjectScope(selection);
     assert.deepEqual(selection.selectedWorkIds, []);
-    assert.deepEqual(getProjectScope(selection).works, []);
+    assert.deepEqual(scope.works, []);
+    assert.deepEqual(scope.equipment.map(({ quantity }) => quantity), [1, 0, 0, 0, 0]);
     selection.selectedWorkIds.push("rkeeper");
     assert.deepEqual(getDefaultQuestionnaireSelection(id).selectedWorkIds, []);
   }

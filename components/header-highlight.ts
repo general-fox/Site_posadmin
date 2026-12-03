@@ -1,6 +1,5 @@
-/** Position the desktop highlight independently of the links' text and hit areas. */
-export function followHeaderLink(nav: HTMLElement, marker: HTMLElement) {
-  const desktop = window.matchMedia("(min-width: 1024px)");
+/** Move one highlight between the navigation and contact links. */
+export function followHeaderLink(bar: HTMLElement, marker: HTMLElement) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const events = new AbortController();
   let selected: HTMLElement | null = null;
@@ -10,18 +9,20 @@ export function followHeaderLink(nav: HTMLElement, marker: HTMLElement) {
   let interacted = false;
 
   function place(animate: boolean) {
-    const target = nav.querySelector<HTMLElement>("[data-highlighted]");
-    if (!desktop.matches || !target) {
+    const requested = bar.querySelector<HTMLElement>("[data-highlighted]");
+    // Section links live in the disclosure on small screens. The logo is their resting position.
+    const target = requested?.offsetWidth ? requested : bar.querySelector<HTMLElement>('[data-header-item="home"]');
+    if (!target || !(target.offsetParent instanceof HTMLElement)) {
       motion?.cancel();
-      delete nav.dataset.movingHighlight;
+      delete bar.dataset.movingHighlight;
       selected = null;
       return;
     }
-    const navLeft = nav.getBoundingClientRect().left;
-    const rect = target.getBoundingClientRect();
+    const barLeft = bar.getBoundingClientRect().left;
     const inset = 3;
-    const nextLeft = rect.left - navLeft + inset;
-    const nextWidth = rect.width - inset * 2;
+    // Layout dimensions stay stable while a contact link plays its scale-in entrance.
+    const nextLeft = target.offsetParent.getBoundingClientRect().left - barLeft + target.offsetLeft + inset;
+    const nextWidth = target.offsetWidth - inset * 2;
     if (selected === target && left === nextLeft && width === nextWidth) return;
 
     // During rapid pointer travel, start at the currently painted location.
@@ -34,10 +35,10 @@ export function followHeaderLink(nav: HTMLElement, marker: HTMLElement) {
     const transform = `translateX(${left}px)`;
     marker.style.width = `${width}px`;
     marker.style.transform = transform;
-    if (interacted) nav.dataset.movingHighlight = "";
+    if (interacted) bar.dataset.movingHighlight = "";
     if (previous && typeof marker.animate === "function") {
       motion = marker.animate([
-        { transform: `translateX(${previous.left - navLeft}px)`, width: `${previous.width}px` },
+        { transform: `translateX(${previous.left - barLeft}px)`, width: `${previous.width}px` },
         { transform, width: `${width}px` },
       ], { duration: 215, easing: "cubic-bezier(.22,.7,.24,1)" });
     }
@@ -45,13 +46,13 @@ export function followHeaderLink(nav: HTMLElement, marker: HTMLElement) {
 
   const remeasure = () => place(false);
   const observeSelection = new MutationObserver(() => place(true));
-  observeSelection.observe(nav, { subtree: true, attributes: true, attributeFilter: ["data-highlighted"] });
+  observeSelection.observe(bar, { subtree: true, attributes: true, attributeFilter: ["data-highlighted"] });
   const observeSize = new ResizeObserver(remeasure);
-  nav.querySelectorAll("a").forEach(link => observeSize.observe(link));
+  observeSize.observe(bar);
+  bar.querySelectorAll("[data-header-item]").forEach(link => observeSize.observe(link));
   for (const event of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) {
-    window.addEventListener(event, () => { interacted = true; }, { passive: true, once: true, signal: events.signal });
+    window.addEventListener(event, () => { interacted = true; }, { capture: true, passive: true, once: true, signal: events.signal });
   }
-  desktop.addEventListener("change", remeasure, { signal: events.signal });
   reduced.addEventListener("change", () => { motion?.cancel(); }, { signal: events.signal });
   remeasure();
   return () => {
@@ -59,6 +60,6 @@ export function followHeaderLink(nav: HTMLElement, marker: HTMLElement) {
     motion?.cancel();
     observeSelection.disconnect();
     observeSize.disconnect();
-    delete nav.dataset.movingHighlight;
+    delete bar.dataset.movingHighlight;
   };
 }

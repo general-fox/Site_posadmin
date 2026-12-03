@@ -54,10 +54,19 @@ export function enableHomeScrollReplay(root: HTMLElement) {
       if (entry.intersectionRect.height + 1 < Math.min(64, entry.boundingClientRect.height * 0.32)) continue;
       clearPreview(node);
 
-      const animation = node.animate([
+      const text = node.hasAttribute("data-reveal-text");
+      const frames = text ? [
+        { opacity: 0.24 },
+        { opacity: 1 },
+      ] : [
         { opacity: 0.24, scale: "0.95", translate: "0 12px" },
         { opacity: 1, scale: "1", translate: "0 0" },
-      ], { id: "scroll-replay", duration: 560, easing: "cubic-bezier(.26,.48,.32,1)" });
+      ];
+      const animation = node.animate(frames, {
+        id: "scroll-replay",
+        duration: text ? 720 : 560,
+        easing: text ? "cubic-bezier(.28,.18,.38,1)" : "cubic-bezier(.26,.48,.32,1)",
+      });
       playing.set(node, animation);
       animation.onfinish = () => playing.delete(node);
     }

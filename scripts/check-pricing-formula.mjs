@@ -28,16 +28,16 @@ function load(relativePath) {
 const { compilePricingFormula: compile, evaluatePricingFormula: evaluate, getFormulaIssue: issue, PricingFormulaError, MAX_PRICING_FORMULA_PRICE } = load("lib/pricing-formula.ts");
 const { DEFAULT_PRICING, getSchedulePrice, scheduleToFormula, validatePricingConfig } = load("lib/pricing-config.ts");
 const { calculateRkeeperPricing } = load("lib/rkeeper-pricing.ts");
-// Calculator formulas from the 24.11.2026 workbook, cells C5:C8.
+// Calculator formulas from the 03.12.2026 workbook, cells C5:C8.
 const baseSource = "=IF(C$4=1,5000,IF(C$4=2,6000,IF(C$4=3,7000,IF(C$4=4,8000,IF(C$4=5,8500,IF(C$4=6,9000,IF(C$4>=7,9000+(C$4-6)*500,0)))))))";
-const menuSource = "=IF(C$4=1,3000,IF(C$4=2,3500,IF(C$4=3,4000,IF(C$4=4,5000,IF(C$4=5,6000,IF(C$4=6,7000,IF(C$4>=7,7000+(C$4-6)*500,0)))))))";
-const onsiteSource = "=IF(C$4=1,3000,IF(C$4=2,4000,IF(C$4=3,5000,IF(C$4=4,5500,IF(C$4=5,6000,IF(C$4=6,6500,IF(C$4>=7,6500+(C$4-6)*500,0)))))))";
-const itSource = "=IF(C$4=1,4000,IF(C$4=2,5000,IF(C$4=3,6000,IF(C$4=4,6500,IF(C$4=5,7000,IF(C$4=6,7500,IF(C$4>=7,7500+(C$4-6)*500,0)))))))";
+const menuSource = "=IF(C$4=1,3000,IF(C$4=2,4000,IF(C$4=3,4500,IF(C$4=4,5000,IF(C$4=5,5500,IF(C$4=6,6000,IF(C$4>=7,6000+(C$4-6)*500,0)))))))";
+const onsiteSource = "=IF(C$4=1,3000,IF(C$4=2,4000,IF(C$4=3,4500,IF(C$4=4,5000,IF(C$4=5,5500,IF(C$4=6,6000,IF(C$4>=7,6000+(C$4-6)*500,0)))))))";
+const itSource = "=IF(C$4=1,4000,IF(C$4=2,5000,IF(C$4=3,6000,IF(C$4=4,7000,IF(C$4=5,8000,IF(C$4=6,9000,IF(C$4>=7,9500+(C$4-6)*500,0)))))))";
 const workbookSchedules = [
   [baseSource, DEFAULT_PRICING.rkeeper.base, 9000],
-  [menuSource, DEFAULT_PRICING.rkeeper.menu, 7000],
-  [onsiteSource, DEFAULT_PRICING.rkeeper.onsite, 6500],
-  [itSource, DEFAULT_PRICING.itAdministration, 7500],
+  [menuSource, DEFAULT_PRICING.rkeeper.menu, 6000],
+  [onsiteSource, DEFAULT_PRICING.rkeeper.onsite, 6000],
+  [itSource, DEFAULT_PRICING.itAdministration, 9500],
 ];
 
 test("the four workbook formulas reproduce the defaults for all supported workplace counts", () => {
@@ -45,15 +45,15 @@ test("the four workbook formulas reproduce the defaults for all supported workpl
     assert.equal(issue(formula), null);
     for (let count = 1; count <= 10_000; count++) assert.equal(evaluate(formula, count), getSchedulePrice(count, schedule));
   }
-  assert.equal(workbookSchedules.reduce((total, [formula]) => total + evaluate(formula, 10), 0), 38_000);
+  assert.equal(workbookSchedules.reduce((total, [formula]) => total + evaluate(formula, 10), 0), 38_500);
 });
 
 test("legacy conversion preserves every supported price and uses the workbook's branch structure", () => {
-  for (const [, schedule, fromSix] of workbookSchedules) {
+  for (const [, schedule, tailBase] of workbookSchedules) {
     const formula = scheduleToFormula(schedule);
     assert.ok(formula.includes("\n"));
     assert.equal(issue(formula), null);
-    assert.ok(formula.includes(`IF(N>=7,${fromSix}+(N-6)*500,0)`));
+    assert.ok(formula.includes(`IF(N>=7,${tailBase}+(N-6)*500,0)`));
     for (let count = 1; count <= 10_000; count++) assert.equal(evaluate(formula, count), getSchedulePrice(count, schedule));
   }
   const spaced = "  =ЕСЛИ(N=1;4000;\n5000)  ";
@@ -103,7 +103,7 @@ test("formula schedules and legacy schedules coexist and remain independent afte
   const calculation = calculateRkeeperPricing(3, ["menu-and-dictionaries", "onsite-hardware-support"], "moscow", result.value);
   assert.deepEqual([calculation.baseModule, ...calculation.additionalModules].map((module) => module.monthlyPrice), [7000, 1300, 2600]);
   assert.equal(calculation.monthlyTotal, 10_900);
-  assert.equal(getSchedulePrice(7, result.value.itAdministration), 8_000);
+  assert.equal(getSchedulePrice(7, result.value.itAdministration), 10_000);
   config.rkeeper.menu.formula = "=1";
   assert.equal(result.value.rkeeper.menu.formula, "=1000+N*100");
   for (const invalid of [{ formula: "=4000", extra: true }, { ...DEFAULT_PRICING.rkeeper.base, formula: "=4000" }, { formula: null }, { formula: "=N/2" }, { formula: "=N>1" }]) {

@@ -1,19 +1,17 @@
 .phone {
-  /* Distance between the two message tails in the phone's 200 × 420 viewBox. */
-  --fox-thread-offset: 187px;
+  /* The distance between the two message tails in the SVG viewport. */
+  --fox-thread-offset: 229px;
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 200 / 420;
-  overflow: visible;
-  fill: #202A33;
+  height: 100%;
+  overflow: hidden;
+  fill: #1C2A34;
   font-family: var(--font-inter), Arial, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
 .time {
-  fill: #70818D;
-  font-size: 8px;
+  fill: #748590;
+  font-size: 9.5px;
   text-anchor: end;
 }
-

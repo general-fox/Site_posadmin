@@ -1,3 +1,5 @@
+import { useId, type CSSProperties } from "react";
+
 const PATHS = [
   "M92.547 14.433V8.70322C92.547 6.76913 90.9997 5.19767 89.0656 5.19767C87.1315 5.19767 85.5843 6.76913 85.5843 8.70322V14.433H83.3359V8.70322C83.3359 5.53614 85.8986 2.94929 89.0656 2.94929C92.2327 2.94929 94.7954 5.53614 94.7954 8.70322V14.433H92.547Z",
   "M81.8778 2.99763V14.433H79.6294V2.99763H81.8778Z",
@@ -9,7 +11,17 @@ const PATHS = [
   "M5.72936 12.2083C7.66332 12.2083 9.21049 10.6612 9.21049 8.7272C9.21049 6.79324 7.66332 5.24607 5.72936 5.24607C3.81958 5.24607 2.24823 6.79324 2.24823 8.70303V8.7272V13.272V16.0037V17.43H6.68299e-06V8.7272C6.68299e-06 5.56034 2.5625 2.99785 5.72936 2.99785C8.89622 2.99785 11.4587 5.56034 11.4587 8.7272C11.4587 11.8941 8.89622 14.4566 5.72936 14.4566V12.2083Z",
 ];
 
-export function SiteLogoMark({ className, withDot = false }: { className?: string; withDot?: boolean }) {
+const grainSeeds = [41, 9, 65, 87];
+
+export function SiteLogoMark({ className, withDot = false, grain = false }: {
+  className?: string;
+  withDot?: boolean;
+  grain?: boolean;
+}) {
+  const grainId = `logo-grain-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const grainFrames = grain ? Object.fromEntries(grainSeeds.map((seed, index) => [
+    `--grain-frame-${index}`, `url(#${grainId}-${seed})`,
+  ])) as CSSProperties : undefined;
   const width = withDot ? 109 : 94.7954;
   // The dotted mark spans x=0…106.25. Keep its transparent margins equal.
   const minX = withDot ? (106.25 - width) / 2 : 0;
@@ -22,7 +34,19 @@ export function SiteLogoMark({ className, withDot = false }: { className?: strin
       fill="none"
       aria-hidden
     >
-      <g fill="currentColor">
+      {grain && <defs>
+        {grainSeeds.map(seed => (
+          <filter key={seed} id={`${grainId}-${seed}`} x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="10.2" numOctaves="1" seed={seed} result="noise" />
+            <feColorMatrix in="noise" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3.6 0 0 0 1.56" result="grain" />
+            {/* Fade grain in above half brightness while keeping every letter's original outline. */}
+            <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .4252 1.4304 .1444 0 -1" result="highlights" />
+            <feComposite in="grain" in2="highlights" operator="in" result="highlightGrain" />
+            <feComposite in="highlightGrain" in2="SourceGraphic" operator="atop" />
+          </filter>
+        ))}
+      </defs>}
+      <g fill="currentColor" style={grainFrames} filter={grain ? `url(#${grainId}-${grainSeeds[0]})` : undefined}>
         {PATHS.map((d) => (
           <path key={d.slice(0, 24)} d={d} />
         ))}

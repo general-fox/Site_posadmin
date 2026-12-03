@@ -42,6 +42,7 @@ const contactFieldEntranceIndex = channels.length + 2;
 type ContactChannel = (typeof channels)[number];
 type ContactMethod = ContactChannel["id"];
 type SubmissionError = { message: string; field?: string; focus?: boolean };
+type ResolvedProjectScope = NonNullable<ReturnType<typeof getProjectScope>>;
 const formFields = ["contactMethod", "contact", "task", "personalDataConsent"];
 
 type LaunchContactFormProps = {
@@ -50,6 +51,35 @@ type LaunchContactFormProps = {
   onComplete: () => void;
   onPendingChange?: (pending: boolean) => void;
 };
+
+function ProjectScopeCard({ scope, titleId, reserve = false }: { scope: ResolvedProjectScope; titleId?: string; reserve?: boolean }) {
+  const Card = reserve ? "div" : "aside";
+  return (
+    <Card className={`${styles.scope}${reserve ? ` ${styles.scopeReserve}` : ""}`} aria-labelledby={titleId} aria-hidden={reserve || undefined} inert={reserve || undefined}>
+      <h4 id={titleId}>Ваш проект</h4>
+      <p className={styles.scopeMeta}>{scope.concept.label}</p>
+      <dl className={styles.equipmentSummary}>
+        {scope.equipment.map(({ id, label, quantity }) => (
+          <div key={id}><dt>{label}</dt><dd>{quantity} шт.</dd></div>
+        ))}
+      </dl>
+      <AnimatedDetails className={`${styles.comment} ${styles.scopeDetails}`} open={reserve || undefined}>
+        <summary data-button-motion="fade" data-button-reveal={reserve ? "off" : undefined}>
+          <span>Состав проекта</span>
+          <span className={styles.scopeCount}>{scope.works.length + scope.capabilities.length}</span>
+          <UiIcon name="chevron-down" size={16} />
+        </summary>
+        {scope.works.length > 0
+          ? <ul>{scope.works.map(({ id, title }) => <li key={id}>{title}</li>)}</ul>
+          : <p className={styles.scopeMeta}>Услуги пока не выбраны — уточним состав при обсуждении проекта.</p>}
+        {scope.capabilities.length > 0 && <div className={styles.scopeExtras}>
+          <p>Дополнительные возможности</p>
+          <ul>{scope.capabilities.map(({ id, title }) => <li key={id}>{title}</li>)}</ul>
+        </div>}
+      </AnimatedDetails>
+    </Card>
+  );
+}
 
 export function LaunchContactForm({ selection, onBack, onComplete, onPendingChange }: LaunchContactFormProps) {
   const [channel, setChannel] = useState<ContactChannel>(channels[0]);
@@ -145,8 +175,8 @@ export function LaunchContactForm({ selection, onBack, onComplete, onPendingChan
   }
 
   return (
-    <section id="launch-step-2" className={styles.section} aria-labelledby="launch-step-title-2">
-      <h3 id="launch-step-title-2" className={wizard.stageTitle} tabIndex={-1} data-stage-entry=""><RevealWords>Куда отправить смету?</RevealWords></h3>
+    <section id="launch-step-contacts" className={styles.section} aria-labelledby="launch-step-title-contacts">
+      <h3 id="launch-step-title-contacts" className={wizard.stageTitle} tabIndex={-1} data-stage-entry=""><RevealWords>Куда отправить смету?</RevealWords></h3>
       {requestId ? (
         <div ref={successRef} className={styles.success} role="status" tabIndex={-1}>
           <span className={styles.successIcon}><UiIcon name="check" size={20} /></span>
@@ -230,33 +260,14 @@ export function LaunchContactForm({ selection, onBack, onComplete, onPendingChan
               </div>
             </div>
             {scope && (
-              <aside className={styles.scope} aria-labelledby={scopeTitleId} data-stage-entry="" style={{ "--entry-index": contactFieldEntranceIndex + 2 } as CSSProperties}>
-                <h4 id={scopeTitleId}>Ваш проект</h4>
-                <p className={styles.scopeMeta}>{scope.concept.label}</p>
-                <dl className={styles.equipmentSummary}>
-                  {scope.equipment.map(({ id, label, quantity }) => (
-                    <div key={id}><dt>{label}</dt><dd>{quantity} шт.</dd></div>
-                  ))}
-                </dl>
-                <AnimatedDetails className={`${styles.comment} ${styles.scopeDetails}`}>
-                  <summary data-button-motion="fade">
-                    <span>Состав проекта</span>
-                    <span className={styles.scopeCount}>{scope.works.length + scope.capabilities.length}</span>
-                    <UiIcon name="chevron-down" size={16} />
-                  </summary>
-                  {scope.works.length > 0
-                    ? <ul>{scope.works.map(({ id, title }) => <li key={id}>{title}</li>)}</ul>
-                    : <p className={styles.scopeMeta}>Услуги пока не выбраны — уточним состав при обсуждении проекта.</p>}
-                  {scope.capabilities.length > 0 && <div className={styles.scopeExtras}>
-                    <p>Дополнительные возможности</p>
-                    <ul>{scope.capabilities.map(({ id, title }) => <li key={id}>{title}</li>)}</ul>
-                  </div>}
-                </AnimatedDetails>
-              </aside>
+              <div className={styles.scopeSlot} data-stage-entry="" style={{ "--entry-index": contactFieldEntranceIndex + 2 } as CSSProperties}>
+                <ProjectScopeCard scope={scope} titleId={scopeTitleId} />
+                <ProjectScopeCard scope={scope} reserve />
+              </div>
             )}
           </div>
 
-          <div data-stage-entry="" style={{ "--entry-index": contactFieldEntranceIndex + 3 } as CSSProperties}>
+          <div className={styles.consentField} data-stage-entry="" style={{ "--entry-index": contactFieldEntranceIndex + 3 } as CSSProperties}>
             <label className={`${shared.consent} ${styles.consent}`}>
               <input
                 aria-describedby={error?.field === "personalDataConsent" ? errorId : undefined}

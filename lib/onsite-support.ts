@@ -16,9 +16,7 @@ export const ONSITE_LOCATION_OPTIONS = ONSITE_SUPPORT_LOCATIONS.flatMap<(typeof 
   place.id === "novorossiysk" ? [krasnodar, place] : [place],
 );
 
-export const ONSITE_GEOGRAPHY = ONSITE_LOCATION_OPTIONS.map((place) =>
-  place.id === "krasnodar" ? `${place.name} (по запросу)` : place.name,
-);
+export const ONSITE_GEOGRAPHY = ONSITE_LOCATION_OPTIONS.map((place) => place.name);
 
 export type OnsiteSupportLocation =
   | (typeof ONSITE_SUPPORT_LOCATIONS)[number]["id"]
