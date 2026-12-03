@@ -254,20 +254,19 @@ export function SiteHeader({ page = "home" }: { page?: Page }) {
             <TelegramIcon />
           </a>
         </div>
-        <AnimatedDetails key={`mobile-${pathname}`} ref={mobileDisclosureRef} className={styles.mobileDisclosure} clipClassName={styles.mobilePanel}>
-          <summary ref={mobileTriggerRef} className={`site-nav ${styles.mobileTrigger}`} aria-controls="mobile-site-navigation" data-button-reveal="" onPointerEnter={() => setHoveredItem(undefined)}>
-            <span className={`${styles.mobileTriggerLabel} ${styles.openMenuLabel}`}>Меню</span>
-            <span className={`${styles.mobileTriggerLabel} ${styles.closeMenuLabel}`}>Закрыть</span>
+        <AnimatedDetails key={`mobile-${pathname}`} ref={mobileDisclosureRef} className={styles.mobileDisclosure} clipClassName={styles.mobilePanel} motion="panel">
+          <summary ref={mobileTriggerRef} className={`site-nav ${styles.mobileTrigger}`} aria-label="Меню" aria-controls="mobile-site-navigation" data-button-reveal="" onPointerEnter={() => setHoveredItem(undefined)}>
+            <span className={`${styles.mobileTriggerLabel} ${styles.openMenuLabel}`} aria-hidden="true">Меню</span>
+            <span className={`${styles.mobileTriggerLabel} ${styles.closeMenuLabel}`} aria-hidden="true">Закрыть</span>
             <svg className={styles.menuIcon} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
               <path d="M2 8h12" />
               <path d="M2 8h12" />
             </svg>
           </summary>
           <nav id="mobile-site-navigation" aria-label="Мобильное меню" className={`site-mobile-menu ${styles.mobileMenu}`} data-lenis-prevent>
-            {HOME_NAVIGATION.map((item, index) => <Link key={item.id} href={item.href} className={styles.mobileItem} data-answer-item=""
-              style={{ "--mobile-item-index": index } as CSSProperties}
+            {HOME_NAVIGATION.map((item) => <Link key={item.id} href={item.href} className={styles.mobileItem}
               aria-current={currentSection === item.id ? "location" : undefined}>{item.label}<Arrow /></Link>)}
-            <div className={styles.mobileContact} data-answer-item="" style={{ "--mobile-item-index": HOME_NAVIGATION.length } as CSSProperties}>
+            <div className={styles.mobileContact}>
               <a className={styles.mobilePhone} href={SITE_CONTACTS.phoneHref} aria-label={`Позвонить в Posadmin: ${SITE_CONTACTS.phone}`} data-button-reveal="off">
                 <PhoneIcon /><span><small>Позвонить нам</small><span>{SITE_CONTACTS.phone}</span></span>
               </a>

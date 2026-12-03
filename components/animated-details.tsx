@@ -9,6 +9,7 @@ type Props = ComponentPropsWithRef<"details"> & {
   keepStartVisible?: boolean;
   clipClassName?: string;
   bodyClassName?: string;
+  motion?: "disclosure" | "panel";
 };
 type ContentProps = {
   children?: ReactNode;
@@ -56,9 +57,19 @@ function layoutHeight(node: HTMLElement) {
   return Number.parseFloat(getComputedStyle(node).height) || 0;
 }
 
+function panelFrames(from: number, target: number, opacity: string, open: boolean): Keyframe[] {
+  const fadePoint = open ? .2 : .6;
+  return [
+    { height: `${from}px`, opacity },
+    { height: `${from + (target - from) * fadePoint}px`, opacity: open ? 1 : opacity, offset: fadePoint },
+    { height: `${target}px`, opacity: open ? 1 : 0 },
+  ];
+}
+
 /** Animated on activation; native details and their form contents work before hydration. */
-export function AnimatedDetails({ ref, children, keepStartVisible = false, clipClassName, bodyClassName, name, ...props }: Props) {
+export function AnimatedDetails({ ref, children, keepStartVisible = false, clipClassName, bodyClassName, motion = "disclosure", name, ...props }: Props) {
   const element = useRef<HTMLDetailsElement>(null);
+  const isPanel = motion === "panel";
   useImperativeHandle(ref, () => element.current!, []);
   useEffect(() => {
     const details = element.current!;
@@ -78,8 +89,8 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
     }
     function move(open: boolean) {
       const from = details.open ? layoutHeight(clip) : 0;
-      const opacity = getComputedStyle(body).opacity;
-      const restoreAnswer = open && details.dataset.answerMotion === "closing" && details.hasAttribute("data-answer-lines");
+      const opacity = isPanel && !details.open ? "0" : getComputedStyle(isPanel ? clip : body).opacity;
+      const restoreAnswer = !isPanel && open && details.dataset.answerMotion === "closing" && details.hasAttribute("data-answer-lines");
       stop();
       readingScroll?.cancel();
       readingScroll = open && keepStartVisible ? prepareDisclosureScroll(details, body) : undefined;
@@ -102,7 +113,7 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
       const finish = (animateLines: boolean) => {
         stop();
         if (open) {
-          if (animateLines && !restoreAnswer && !preference.matches) {
+          if (!isPanel && animateLines && !restoreAnswer && !preference.matches) {
             numberLines(body);
             details.dataset.answerLines = "";
           }
@@ -118,11 +129,12 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
       if (preference.matches || typeof clip.animate !== "function") { finish(false); return; }
       const duration = open ? openDuration : closeDuration;
       let target = open ? layoutHeight(body) : 0;
-      const frames = () => [{ height: `${from}px` }, { height: `${target}px` }];
+      const frames = () => isPanel ? panelFrames(from, target, opacity, open)
+        : [{ height: `${from}px` }, { height: `${target}px` }];
       expansion = clip.animate(frames(), { duration, easing: heightEasing, fill: "both" });
       const current = expansion;
       expansion.onfinish = () => { if (expansion === current) finish(true); };
-      if (!open) fade = body.animate([{ opacity }, { opacity: 0 }], { duration, fill: "both" });
+      if (!isPanel && !open) fade = body.animate([{ opacity }, { opacity: 0 }], { duration, fill: "both" });
       else if (restoreAnswer) fade = body.animate([{ opacity }, { opacity: 1 }], { duration, easing: heightEasing, fill: "both" });
       if (open && typeof ResizeObserver === "function") {
         // The admin history and form validation can change the content during expansion.
@@ -159,13 +171,13 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
       readingScroll?.cancel();
       stop();
     };
-  }, [keepStartVisible, name]);
+  }, [isPanel, keepStartVisible, name]);
 
   const [summary, ...content] = Children.toArray(children);
   return <details {...props} ref={element} name={name}>
     {summary}
     <div className={`${styles.clip} ${clipClassName ?? ""}`} data-answer-clip="">
-      <div className={`${styles.body} ${bodyClassName ?? ""}`} data-answer-body="">{prepareContent(content)}</div>
+      <div className={`${styles.body} ${bodyClassName ?? ""}`} data-answer-body="">{isPanel ? content : prepareContent(content)}</div>
     </div>
   </details>;
 }
