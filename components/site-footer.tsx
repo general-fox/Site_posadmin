@@ -39,19 +39,19 @@ export function SiteFooter() {
           <p className={styles.caption}>Автоматизация, сопровождение<br />и развитие ресторанного бизнеса.</p>
         </div>
         <nav className={styles.column} aria-label="Разделы внизу страницы">
-          <h2>Разделы сайта</h2>
+          <h2><span>Разделы сайта</span></h2>
           <ul>
             {HOME_NAVIGATION.map((item) => <li key={item.id}><Link href={item.href}>{item.label}</Link></li>)}
           </ul>
         </nav>
         <nav className={styles.column} aria-label="Продукты Posadmin">
-          <h2>Наши продукты</h2>
+          <h2><span>Наши продукты</span></h2>
           <ul>
             {PRODUCT_NAVIGATION.map((product) => <li key={product.href}><Link href={product.href}>{product.label}</Link><p className={styles.productNote}>{product.description}</p></li>)}
           </ul>
         </nav>
         <div className={`${styles.column} ${styles.contact}`}>
-          <h2>На связи</h2>
+          <h2><span>На связи</span></h2>
           <a className={styles.phone} href={SITE_CONTACTS.phoneHref}>{SITE_CONTACTS.phone}</a>
           <p className={styles.hours}>Менеджер: {SITE_CONTACTS.managerHours.toLowerCase()}</p>
           <a className={styles.telegram} href={SITE_CONTACTS.telegramUrl} target="_blank" rel="noopener noreferrer" aria-label="Написать менеджеру в Telegram, откроется в новой вкладке" data-button-reveal="">Написать в Telegram<ArrowRight diagonal /></a>

@@ -15,7 +15,12 @@ function readableLinks(text: string): ReactNode {
     const href = part.replace(/[.,;:!?»)]*$/, "");
     const tail = part.slice(href.length);
     const internal = href.startsWith(`${SITE_URL}/`);
-    return <span key={index}><a href={internal ? href.slice(SITE_URL.length) : href} {...(internal ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{href}</a>{tail}</span>;
+    return <span key={index}>
+      {internal
+        ? <Link href={href.slice(SITE_URL.length)}>{href}</Link>
+        : <a href={href} target="_blank" rel="noopener noreferrer">{href}</a>}
+      {tail}
+    </span>;
   });
 }
 

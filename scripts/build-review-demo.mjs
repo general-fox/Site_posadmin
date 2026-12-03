@@ -21,7 +21,7 @@ for (const file of new Set(files)) {
   if (ignoredTracked.has(file)) continue;
   if (!/^(app|components|lib|public)\//.test(file) && !rootFiles.includes(file) && file !== 'assets/fonts/pdf/Inter-Regular.ttf') continue;
   if (/^(app\/(api|admin)(\/|$)|components\/admin-|lib\/admin-)/.test(file)) continue;
-  if (['app/robots.ts', 'app/sitemap.ts', 'lib/pricing-store.ts'].includes(file)) continue;
+  if (['app/robots.ts', 'app/sitemap.ts', 'lib/pricing-store.ts', 'lib/lead-records.ts'].includes(file)) continue;
   const sourcePath = join(root, file);
   // The index can still list locally deleted files. Stage only regular files from the working tree.
   if (!lstatSync(sourcePath, { throwIfNoEntry: false })?.isFile()) continue;
