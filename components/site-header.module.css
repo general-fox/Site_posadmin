@@ -79,7 +79,7 @@
 @media (max-width: 1023px) {
   .header {
     --mobile-menu-overlap: 1px;
-    --mobile-menu-curve-height: clamp(24px, 8.5vw, 42px);
+    --mobile-menu-curve-height: clamp(16px, 5.75vw, 28px);
   }
   .headerInner {
     --header-item-step: 60ms;
