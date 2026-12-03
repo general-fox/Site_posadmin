@@ -24,6 +24,8 @@ function load(relativePath) {
   modules.set(filename, module);
   const code = ts.transpileModule(readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const resolve = (id) => {
+    // Lead persistence has dedicated real-SQLite coverage in check-lead-records.mjs.
+    if (id === "@/lib/lead-records") return { storeAcceptedLead() {}, markLeadDelivery() {} };
     if (id === "server-only") return {};
     if (id === "@/lib/pricing-store") return { getPricingSnapshot: () => structuredClone(snapshot) };
     if (id === "@/lib/rkeeper-pdf") return {
@@ -205,7 +207,7 @@ test("both public PDF endpoints and the callback reject online calculations abov
   for (const [route, calculation] of [[rk, rkeeper], [it, itAdministration]]) {
     assert.equal(getCalculationSummary(calculation, snapshot.config), null);
     assert.equal((await route.POST(request(calculation))).status, 400);
-    const response = await callback.POST(request({ phone: "+7 (999) 123-45-67", personalDataConsent: true, contactSoon: true, calculation, pricingRevision: snapshot.revision }));
+    const response = await callback.POST(request({ phone: "+7 (999) 123-45-67", personalDataConsent: true, personalDataConsentVersion: load("lib/privacy-config.ts").PERSONAL_DATA_CONSENT_VERSION, contactSoon: true, calculation, pricingRevision: snapshot.revision }));
     assert.equal(response.status, 400);
   }
   assert.equal(pdfs.length, generated);
@@ -224,7 +226,7 @@ test("callback endpoint recomputes formula prices and rejects stale formula revi
       [{ product: "it_administration", workplaceCount: 8, selectedModules: ["system-administration"], monthlyTotal: 1 }, /Итого:<\/b> 12\s000 ₽/],
     ]) {
       const before = messages.length;
-      const body = { phone: "+7 (999) 123-45-67", personalDataConsent: true, contactSoon: true, calculation, pricingRevision: 4 };
+      const body = { phone: "+7 (999) 123-45-67", personalDataConsent: true, personalDataConsentVersion: load("lib/privacy-config.ts").PERSONAL_DATA_CONSENT_VERSION, contactSoon: true, calculation, pricingRevision: 4 };
       const response = await callback.POST(request(body));
       assert.equal(response.status, 200);
       assert.equal(messages.length, before + 1);

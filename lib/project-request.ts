@@ -1,4 +1,5 @@
 import { getProjectScope, type ProjectEstimateSelection } from "@/lib/project-scope";
+import { PERSONAL_DATA_CONSENT_VERSION } from "@/lib/privacy-config";
 
 /** Client-safe validation shared by the project form and its server endpoint. */
 export const PROJECT_TASK_MAX_LENGTH = 1600;
@@ -13,6 +14,7 @@ export type ProjectRequest = {
   contactMethod: ProjectContactMethod;
   contact: string;
   personalDataConsent: true;
+  personalDataConsentVersion: typeof PERSONAL_DATA_CONSENT_VERSION;
   projectSelection?: ProjectEstimateSelection;
 };
 
@@ -157,6 +159,9 @@ export function validateProjectRequest(value: unknown): ProjectRequestValidation
   if (body.personalDataConsent !== true) {
     return { ok: false, error: "Необходимо согласие на обработку персональных данных.", field: "personalDataConsent" };
   }
+  if (body.personalDataConsentVersion !== PERSONAL_DATA_CONSENT_VERSION) {
+    return { ok: false, error: "Условия обработки данных обновились. Обновите страницу и ознакомьтесь с согласием заново.", field: "personalDataConsent" };
+  }
 
   const project = body.projectSelection !== undefined ? getProjectScope(body.projectSelection) : null;
   if (body.projectSelection !== undefined && !project) {
@@ -172,6 +177,7 @@ export function validateProjectRequest(value: unknown): ProjectRequestValidation
       contactMethod: body.contactMethod,
       contact,
       personalDataConsent: true,
+      personalDataConsentVersion: PERSONAL_DATA_CONSENT_VERSION,
       ...(project ? { projectSelection: project.selection } : {}),
     },
   };

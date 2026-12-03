@@ -8,7 +8,7 @@ import https from "node:https";
 const origin = new URL(process.argv[2] ?? "http://127.0.0.1:3100");
 const canonicalOrigin = "https://posadmin.ru";
 const preview = process.argv.includes("--preview");
-const publicPaths = ["/", "/contacts"];
+const publicPaths = ["/", "/contacts", "/cookies", "/personal-data-consent", "/privacy"];
 const get = (path, options = {}) => fetch(new URL(path, origin), { signal: AbortSignal.timeout(60000), ...options });
 // A metadata-limited crawler gets the complete metadata in the document head.
 const getPage = (path) => get(path, { headers: { "user-agent": "Twitterbot" } });

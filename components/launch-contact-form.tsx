@@ -1,6 +1,8 @@
 "use client";
 
 import { AnimatedDetails } from "./animated-details";
+import { ConsentNotice } from "./consent-notice";
+import { PERSONAL_DATA_CONSENT_VERSION } from "@/lib/privacy-config";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { DEMO_FORM_NOTICE, IS_REVIEW_DEMO } from "@/lib/demo-mode";
 import { getProjectScope, PROJECT_EQUIPMENT, PROJECT_REGISTER_LIMIT_NOTE, type ProjectEstimateSelection } from "@/lib/project-scope";
@@ -152,7 +154,7 @@ export function LaunchContactForm({ selection, onBack, onComplete, onPendingChan
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectStage: "new", task, contactMethod: channel.id, contact,
-          personalDataConsent: true, projectSelection: selection, website,
+          personalDataConsent: true, personalDataConsentVersion: PERSONAL_DATA_CONSENT_VERSION, projectSelection: selection, website,
         }),
         signal: AbortSignal.timeout(15_000),
       });
@@ -277,7 +279,7 @@ export function LaunchContactForm({ selection, onBack, onComplete, onPendingChan
                 required
                 type="checkbox"
               />
-              <span>Я даю согласие на обработку персональных данных.</span>
+              <ConsentNotice />
             </label>
             {fieldError("personalDataConsent")}
           </div>

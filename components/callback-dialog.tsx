@@ -1,6 +1,8 @@
 "use client";
 
 import { AnimatedDetails } from "./animated-details";
+import { ConsentNotice } from "./consent-notice";
+import { PERSONAL_DATA_CONSENT_VERSION } from "@/lib/privacy-config";
 import {
   useCallback,
   useEffect,
@@ -217,6 +219,7 @@ export function CallbackDialog({ onClose, open, calculation, projectEstimate, ch
           date,
           personalDataConsent:
             formData.get("personalDataConsent") === "on",
+          personalDataConsentVersion: PERSONAL_DATA_CONSENT_VERSION,
           phone,
           time,
           website: formData.get("website") || "",
@@ -498,7 +501,7 @@ export function CallbackDialog({ onClose, open, calculation, projectEstimate, ch
                   required
                   type="checkbox"
                 />
-                <span>Я даю согласие на обработку персональных данных.</span>
+                <ConsentNotice />
               </label>
 
               {submitError ? (

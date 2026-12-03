@@ -12,6 +12,7 @@ import {
 } from "@/lib/seo";
 import "./globals.css";
 import { SEARCH_INDEXING_ENABLED } from "@/lib/seo-policy";
+import { CookiePreferences } from "@/components/cookie-preferences";
 
 const inter = localFont({
   src: "../public/fonts/inter/Inter-Variable.ttf",
@@ -59,6 +60,7 @@ export default function RootLayout({
           "@graph": [organizationJsonLd, websiteJsonLd],
         }} />
         {children}
+        <CookiePreferences />
         <BackToTop />
         <ButtonEntrance />
       </body>

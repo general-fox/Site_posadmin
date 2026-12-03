@@ -7,6 +7,8 @@ import styles from "./site-footer.module.css";
 import { ArrowRight, SectionReveal } from "./marketing-ui";
 import { SITE_CONTACTS } from "@/lib/site-contacts";
 import { HOME_NAVIGATION, PRODUCT_NAVIGATION } from "@/lib/site-navigation";
+import { LEGAL_LINKS } from "@/lib/privacy-config";
+import { CookieSettingsButton } from "./cookie-settings-button";
 
 export function SiteFooter() {
   const wordmark = useRef<HTMLAnchorElement>(null);
@@ -60,6 +62,10 @@ export function SiteFooter() {
         <p>© 2026 Posadmin</p>
         <Link className={styles.locations} href="/contacts">Люберцы <span aria-hidden="true">·</span> Новороссийск</Link>
       </div>
+      <nav className={styles.legal} aria-label="Правовые документы и cookies">
+        {LEGAL_LINKS.map((link) => <Link key={link.href} href={link.href}>{link.label}</Link>)}
+        <CookieSettingsButton className={styles.cookieSettings} />
+      </nav>
       </div>
       <Link ref={wordmark} className={styles.wordmark} href="/" aria-label="Posadmin — на главную">
         <span className={styles.wordmarkMask}>

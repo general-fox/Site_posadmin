@@ -28,6 +28,8 @@ function load(relativePath) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const resolve = (id) => {
+    // Persistence is covered against a real temporary SQLite DB by check-lead-records.mjs.
+    if (id === "@/lib/lead-records") return { storeAcceptedLead() {}, markLeadDelivery() {} };
     if (id === "@/lib/project-request") return load("lib/project-request.ts");
     if (id === "@/lib/telegram-leads") return {
       getTelegramLeadConfig: () => configurationAvailable
@@ -64,7 +66,7 @@ const {
 const { LAUNCH_CONCEPTS, getLaunchScope, buildLaunchBrief } = load("lib/launch-concepts.ts");
 const { PROJECT_REGISTER_MAX, PROJECT_EQUIPMENT, PROJECT_SCOPE_WORKS, PROJECT_CAPABILITIES } = load("lib/project-scope.ts");
 const { POST } = load("app/api/project-request/route.ts");
-const validRequest = { projectStage: "new", contactMethod: "phone", contact: "+7 (999) 123-45-67", personalDataConsent: true };
+const validRequest = { projectStage: "new", contactMethod: "phone", contact: "+7 (999) 123-45-67", personalDataConsent: true, personalDataConsentVersion: load("lib/privacy-config.ts").PERSONAL_DATA_CONSENT_VERSION };
 const questionnaire = {
   ...validRequest,
   contactMethod: "email",

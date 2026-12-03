@@ -1,6 +1,8 @@
 "use client";
 
 import { AnimatedDetails } from "./animated-details";
+import { ConsentNotice } from "./consent-notice";
+import { PERSONAL_DATA_CONSENT_VERSION } from "@/lib/privacy-config";
 import { motion } from "framer-motion";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { normalizeProjectPhone, normalizeTelegramContact, normalizeProjectChatContact, PROJECT_TASK_MAX_LENGTH, PROJECT_CONTACT_MAX_LENGTH, type ProjectStage, type ProjectContactMethod } from "@/lib/project-request";
@@ -130,7 +132,7 @@ export function ProjectDialog({ open, onClose, initialStage, projectBrief }: { o
       const response = await fetch("/api/project-request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectStage, task: [briefText, task.trim()].filter(Boolean).join("\n\n"), contactMethod, contact, personalDataConsent: consent, website }),
+        body: JSON.stringify({ projectStage, task: [briefText, task.trim()].filter(Boolean).join("\n\n"), contactMethod, contact, personalDataConsent: consent, personalDataConsentVersion: PERSONAL_DATA_CONSENT_VERSION, website }),
         signal: AbortSignal.timeout(15_000),
       });
       const result = await response.json().catch(() => null) as { ok?: boolean; requestId?: string; error?: string; field?: string } | null;
@@ -227,7 +229,7 @@ export function ProjectDialog({ open, onClose, initialStage, projectBrief }: { o
               </summary>
               {taskField}
             </AnimatedDetails>
-            <label className={shared.consent}><input type="checkbox" name="personalDataConsent" checked={consent} onChange={(event) => { setConsent(event.target.checked); clearError(); }} required disabled={submitting} aria-invalid={errorField === "personalDataConsent"} aria-describedby={errorField === "personalDataConsent" ? errorId : undefined} /><span>Я даю согласие на обработку персональных данных.</span></label>
+            <label className={shared.consent}><input type="checkbox" name="personalDataConsent" checked={consent} onChange={(event) => { setConsent(event.target.checked); clearError(); }} required disabled={submitting} aria-invalid={errorField === "personalDataConsent"} aria-describedby={errorField === "personalDataConsent" ? errorId : undefined} /><ConsentNotice /></label>
           </>}
         </motion.div>
         {error && <p className={shared.error} id={errorId} role="alert">{error}</p>}

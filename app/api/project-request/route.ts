@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { buildProjectRequestMessage, validateProjectRequest } from "@/lib/project-request";
 import { deliverTelegramLead, getTelegramCallbackConfig, getTelegramLeadConfig } from "@/lib/telegram-leads";
+import { markLeadDelivery, storeAcceptedLead, type LeadDeliveryFailure } from "@/lib/lead-records";
 
 export const runtime = "nodejs";
 
@@ -11,16 +12,20 @@ const RATE_LIMIT_MAX_REQUESTS = 5;
 const MAX_RATE_LIMIT_CLIENTS = 10_000;
 const requestsByIp = new Map<string, number[]>();
 
+function clearExpiredRateLimits(now: number) {
+  for (const [ip, timestamps] of requestsByIp) {
+    if (now - timestamps[timestamps.length - 1] >= RATE_LIMIT_WINDOW_MS) requestsByIp.delete(ip);
+  }
+}
+const rateLimitCleanup = setInterval(() => clearExpiredRateLimits(Date.now()), 60_000);
+rateLimitCleanup.unref?.();
+
 function isRateLimited(ip: string) {
   const now = Date.now();
+  clearExpiredRateLimits(now);
   if (requestsByIp.size >= MAX_RATE_LIMIT_CLIENTS && !requestsByIp.has(ip)) {
-    for (const [key, timestamps] of requestsByIp) {
-      if (now - timestamps[timestamps.length - 1] >= RATE_LIMIT_WINDOW_MS) {
-        requestsByIp.delete(key);
-      }
-    }
     // Keep memory bounded even when many unique addresses hit one instance.
-    if (requestsByIp.size >= MAX_RATE_LIMIT_CLIENTS) return true;
+    return true;
   }
 
   const recent = (requestsByIp.get(ip) || []).filter((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS);
@@ -31,6 +36,11 @@ function isRateLimited(ip: string) {
   recent.push(now);
   requestsByIp.set(ip, recent);
   return false;
+}
+
+function recordDeliveryResult(requestId: string, result: "sent" | LeadDeliveryFailure) {
+  try { markLeadDelivery(requestId, result); }
+  catch { console.error("Project request delivery state persistence failed."); }
 }
 
 class PayloadTooLargeError extends Error {}
@@ -94,10 +104,23 @@ export async function POST(request: Request) {
   const requestId = `PRJ-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString("hex").toUpperCase()}`;
   if (validation.honeypot) return NextResponse.json({ ok: true, requestId });
 
+  const { projectStage, task, contactMethod, contact, projectSelection } = validation.data;
+  try {
+    storeAcceptedLead({
+      requestId,
+      source: projectSelection ? "automation-questionnaire" : "project-request",
+      payload: { projectStage, task, contactMethod, contact, ...(projectSelection ? { projectSelection } : {}) },
+    });
+  } catch {
+    console.error("Project request primary record persistence failed.");
+    return NextResponse.json({ error: "Не удалось сохранить заявку. Попробуйте позже." }, { status: 503 });
+  }
+
   const telegramConfig = validation.data.projectSelection
     ? getTelegramCallbackConfig("manager")
     : getTelegramLeadConfig();
   if (!telegramConfig?.token || !telegramConfig.chatId) {
+    recordDeliveryResult(requestId, "telegram_configuration_missing");
     console.error("Telegram project request configuration is missing.");
     return NextResponse.json({ error: "Сервис временно недоступен. Попробуйте позже." }, { status: 503 });
   }
@@ -112,10 +135,14 @@ export async function POST(request: Request) {
       buildProjectRequestMessage(validation.data, requestId),
     );
   } catch {
+    recordDeliveryResult(requestId, "telegram_delivery_failed");
     // Fetch exceptions can include the token-bearing URL: log only a fixed label.
     console.error("Telegram project request delivery failed.");
     return NextResponse.json({ error: "Не удалось отправить заявку. Попробуйте ещё раз." }, { status: 502 });
   }
+
+  // A successful delivery must not be repeated because its audit update failed.
+  recordDeliveryResult(requestId, "sent");
 
   return NextResponse.json({ ok: true, requestId });
 }

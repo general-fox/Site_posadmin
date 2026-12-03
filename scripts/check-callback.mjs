@@ -28,6 +28,8 @@ function load(relativePath) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
   const resolve = (id) => {
+    // Persistence is covered against a real temporary SQLite DB by check-lead-records.mjs.
+    if (id === "@/lib/lead-records") return { storeAcceptedLead() {}, markLeadDelivery() {} };
     if (id === "@/lib/pricing-store") return { getPricingSnapshot: () => ({ config: load("lib/pricing-config.ts").DEFAULT_PRICING, revision: pricingRevision, updatedAt: null }) };
     if (id.startsWith("@/")) return load(`${id.slice(2)}.ts`);
     if (id.startsWith(".") && id.endsWith(".json")) return require(path.resolve(path.dirname(filename), id));
@@ -64,7 +66,7 @@ const { getCallbackSlots, getMoscowDateTime, getNextCallbackSlot, validateCallba
 const { POST } = load("app/api/callback/route.ts");
 const { getTelegramLeadConfig } = load("lib/telegram-leads.ts");
 const selection = { product: "r_keeper", workplaceCount: 3, selectedAdditionalModules: ["onsite-hardware-support"], location: "moscow" };
-const validRequest = { phone: "+7 (999) 123-45-67", contactSoon: true, personalDataConsent: true, website: "" };
+const validRequest = { phone: "+7 (999) 123-45-67", contactSoon: true, personalDataConsent: true, personalDataConsentVersion: load("lib/privacy-config.ts").PERSONAL_DATA_CONSENT_VERSION, website: "" };
 let requestNumber = 0;
 const post = (body) => POST(new Request("http://localhost/api/callback", {
   method: "POST", headers: { "content-type": "application/json", "x-real-ip": `test-${++requestNumber}` }, body: JSON.stringify(body),

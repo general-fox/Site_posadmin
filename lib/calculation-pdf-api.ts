@@ -7,11 +7,24 @@ const RATE_LIMIT_REQUESTS = 8;
 
 const globalRateLimit = globalThis as typeof globalThis & {
   calculationPdfRequests?: Map<string, number[]>;
+  calculationPdfCleanup?: ReturnType<typeof setInterval>;
 };
 
 const requestLog =
   globalRateLimit.calculationPdfRequests ?? new Map<string, number[]>();
 globalRateLimit.calculationPdfRequests = requestLog;
+
+function purgeExpiredPdfRequests(now = Date.now()) {
+  for (const [key, timestamps] of requestLog) {
+    const active = timestamps.filter((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS);
+    if (active.length) requestLog.set(key, active);
+    else requestLog.delete(key);
+  }
+}
+if (!globalRateLimit.calculationPdfCleanup) {
+  globalRateLimit.calculationPdfCleanup = setInterval(purgeExpiredPdfRequests, RATE_LIMIT_WINDOW_MS);
+  globalRateLimit.calculationPdfCleanup.unref();
+}
 
 export class CalculationPdfInputError extends Error {}
 
@@ -23,6 +36,10 @@ export function isCalculationPdfRateLimited(
   const clientId = forwardedFor?.split(",")[0]?.trim() || "local";
   const requestKey = `${calculatorId}:${clientId}`;
   const now = Date.now();
+  if (!requestLog.has(requestKey) && requestLog.size >= 10_000) {
+    purgeExpiredPdfRequests(now);
+    if (requestLog.size >= 10_000) return true;
+  }
   const activeRequests = (requestLog.get(requestKey) ?? []).filter(
     (timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS,
   );

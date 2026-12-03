@@ -6,17 +6,31 @@ import { validateCallbackSchedule } from "@/lib/callback-schedule";
 import { parseCallbackSpecialist } from "@/lib/callback-specialist";
 import { getPricingSnapshot } from "@/lib/pricing-store";
 import { deliverTelegramLead, getTelegramCallbackConfig } from "@/lib/telegram-leads";
+import { markLeadDelivery, storeAcceptedLead, type LeadDeliveryFailure } from "@/lib/lead-records";
+import { PERSONAL_DATA_CONSENT_VERSION } from "@/lib/privacy-config";
 
 export const runtime = "nodejs";
 
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 5;
+const MAX_RATE_LIMIT_CLIENTS = 10_000;
 const requestsByIp = new Map<string, number[]>();
+
+function clearExpiredRateLimits(now: number) {
+  for (const [ip, timestamps] of requestsByIp) {
+    if (now - timestamps[timestamps.length - 1] >= RATE_LIMIT_WINDOW_MS) requestsByIp.delete(ip);
+  }
+}
+// Raw IPs are transient: inactive entries expire within the 10-minute window
+// plus this one-minute sweep, including when traffic stops.
+const rateLimitCleanup = setInterval(() => clearExpiredRateLimits(Date.now()), 60_000);
+rateLimitCleanup.unref?.();
 
 type CallbackRequest = {
   contactSoon?: unknown;
   date?: unknown;
   personalDataConsent?: unknown;
+  personalDataConsentVersion?: unknown;
   phone?: unknown;
   time?: unknown;
   website?: unknown;
@@ -57,18 +71,26 @@ function normalizeRussianPhone(value: string) {
 
 function isRateLimited(ip: string) {
   const now = Date.now();
+  clearExpiredRateLimits(now);
+  if (requestsByIp.size >= MAX_RATE_LIMIT_CLIENTS && !requestsByIp.has(ip)) return true;
   const recent = (requestsByIp.get(ip) || []).filter(
     (timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS,
   );
+  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) return true;
   recent.push(now);
   requestsByIp.set(ip, recent);
-  return recent.length > RATE_LIMIT_MAX_REQUESTS;
+  return false;
+}
+
+function recordDeliveryResult(requestId: string, result: "sent" | LeadDeliveryFailure) {
+  try { markLeadDelivery(requestId, result); }
+  catch { console.error("Callback delivery state persistence failed."); }
 }
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+  const ip = (request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip") ||
-    "local";
+    "local").slice(0, 128);
 
   if (isRateLimited(ip)) {
     return NextResponse.json(
@@ -136,6 +158,12 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+  if (body.personalDataConsentVersion !== PERSONAL_DATA_CONSENT_VERSION) {
+    return NextResponse.json(
+      { error: "Условия обработки данных обновились. Обновите страницу и ознакомьтесь с согласием заново." },
+      { status: 400 },
+    );
+  }
 
   if ((body.calculation !== undefined && !calculation) || (body.projectEstimate !== undefined && !projectSummary)) {
     return NextResponse.json(
@@ -154,8 +182,26 @@ export async function POST(request: Request) {
     }
   }
 
+  const requestId = `WEB-${Date.now().toString(36).toUpperCase()}-${randomInt(10, 100)}`;
+  try {
+    storeAcceptedLead({
+      requestId,
+      source: "callback",
+      payload: {
+        phone, specialist,
+        schedule: contactSoon ? { mode: "soon" } : { mode: "scheduled", date, time, timeZone: "Europe/Moscow" },
+        ...(calculation ? { calculation } : {}),
+        ...(projectSummary ? { projectEstimate: projectSummary } : {}),
+      },
+    });
+  } catch {
+    console.error("Callback primary record persistence failed.");
+    return NextResponse.json({ error: "Не удалось сохранить заявку. Попробуйте позже." }, { status: 503 });
+  }
+
   const telegramConfig = getTelegramCallbackConfig(specialist);
   if (!telegramConfig?.token || !telegramConfig.chatId) {
+    recordDeliveryResult(requestId, "telegram_configuration_missing");
     console.error("Telegram callback configuration is missing.");
     return NextResponse.json(
       { error: "Сервис временно недоступен. Попробуйте позже." },
@@ -163,10 +209,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const requestId = `WEB-${Date.now().toString(36).toUpperCase()}-${randomInt(
-    10,
-    100,
-  )}`;
   const preferredTime = contactSoon
     ? specialist === "technical"
       ? "Перезвонить по готовности специалиста"
@@ -201,6 +243,7 @@ export async function POST(request: Request) {
   try {
     await deliverTelegramLead({ ...telegramConfig, token: telegramConfig.token, chatId: telegramConfig.chatId }, message);
   } catch {
+    recordDeliveryResult(requestId, "telegram_delivery_failed");
     // Do not log exception details: fetch errors may contain the bot token URL.
     console.error("Callback request delivery failed.");
     return NextResponse.json(
@@ -208,6 +251,10 @@ export async function POST(request: Request) {
       { status: 502 },
     );
   }
+
+  // The external delivery has completed. A later audit-write failure must not
+  // ask the visitor to resend an already delivered request; it stays pending.
+  recordDeliveryResult(requestId, "sent");
 
   return NextResponse.json({ ok: true, requestId });
 }

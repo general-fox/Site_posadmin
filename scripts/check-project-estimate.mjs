@@ -276,7 +276,7 @@ test("every optional combination fits the request contract with room for client 
         assert.ok(brief.includes(PROJECT_ESTIMATE_EXCLUSIONS));
         for (const item of estimate.items) assert.ok(brief.includes(`${item.title}: ${item.quantity} × ${formatProjectMoney(item.price)} = ${formatProjectMoney(item.total)}`));
         assert.ok(brief.length <= PROJECT_TASK_MAX_LENGTH - 500, `brief has ${brief.length} chars`);
-        const result = validateProjectRequest({ projectStage: "new", task: `${brief}\n\n${"я".repeat(498)}`, contactMethod: "phone", contact: "+7 (999) 123-45-67", personalDataConsent: true });
+        const result = validateProjectRequest({ projectStage: "new", task: `${brief}\n\n${"я".repeat(498)}`, contactMethod: "phone", contact: "+7 (999) 123-45-67", personalDataConsent: true, personalDataConsentVersion: load("lib/privacy-config.ts").PERSONAL_DATA_CONSENT_VERSION });
         assert.equal(result.ok, true);
         assert.equal(result.honeypot, false);
       }
