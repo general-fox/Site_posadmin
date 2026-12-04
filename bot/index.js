@@ -83,10 +83,9 @@ const servicesMenu = icon(
   EMOJI.request,
 );
 const productsMenu = new InlineKeyboard();
-icon(productsMenu.url("Открыть ReZebra", "https://rezebra.ru/"), EMOJI.web).row();
-icon(productsMenu.url("Открыть демо ReZebra", "https://rezebra.rk7.online/"), EMOJI.web).row();
-icon(productsMenu.url("Открыть Fox Control", "https://foxcontrol.ru/"), EMOJI.web)
-  .row()
+icon(productsMenu.url("Сайт ReZebra", "https://rezebra.ru/"), EMOJI.web);
+icon(productsMenu.url("Демо ReZebra", "https://rezebra.rk7.online/"), EMOJI.web).row();
+icon(productsMenu.url("Сайт Fox Control", "https://foxcontrol.ru/"), EMOJI.web)
   .text("← Назад", "section:back");
 
 function contactKeyboard() {
