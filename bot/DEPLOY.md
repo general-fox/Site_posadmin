@@ -1,0 +1,59 @@
+# Автозапуск Telegram-бота Posadmin
+
+Инструкция для Linux VPS с `systemd` и доступом через `sudo`. Бот запускается отдельно от сайта, сам стартует после загрузки сервера и перезапускается после сбоя. Он получает сообщения Telegram через long polling и использует исходящее HTTPS-соединение.
+
+## Установка на сервере
+
+1. Разместите актуальный код сайта, включая папку `bot/`. В примере проект находится в `/opt/posadmin`. Установите Node.js 24 LTS (24.15.0 или новее в ветке 24) системно и проверьте `node --version` и `command -v node`. Если Node или проект находится по другому пути, поправьте `ExecStart` и `WorkingDirectory` в копии `posadmin-bot.service`. Указывайте абсолютный путь к Node, доступный службе без пользовательского профиля.
+2. Установите зависимости в папке бота от имени пользователя, который развёртывает сайт.
+
+   ```sh
+   cd /opt/posadmin/bot
+   npm ci --omit=dev
+   ```
+
+3. Создайте отдельного системного пользователя без входа в систему. Ему нужен доступ на чтение к папке `bot/` и её зависимостям.
+
+   ```sh
+   sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin posadmin-bot
+   sudo -u posadmin-bot test -r /opt/posadmin/bot/index.js
+   ```
+
+4. Создайте конфигурацию вне проекта. Если файл уже есть, команда сохранит его содержимое.
+
+   ```sh
+   sudo test -e /etc/posadmin-bot.env || sudo install -o root -g root -m 0600 /dev/null /etc/posadmin-bot.env
+   sudo chown root:root /etc/posadmin-bot.env
+   sudo chmod 0600 /etc/posadmin-bot.env
+   sudoedit /etc/posadmin-bot.env
+   ```
+
+   Вставьте токен действующего бота и числовой ID чата для заявок. При необходимости добавьте свои настройки эмодзи.
+
+   ```dotenv
+   BOT_TOKEN=
+   ADMIN_CHAT_ID=
+   ```
+
+5. Остановите прежний экземпляр бота на компьютере или старом сервере, включая его автозапуск. Для одного токена оставьте один процесс, опрашивающий Telegram. Затем установите и включите службу.
+
+   ```sh
+   sudo install -m 0644 /opt/posadmin/bot/posadmin-bot.service /etc/systemd/system/posadmin-bot.service
+   sudo systemd-analyze verify /etc/systemd/system/posadmin-bot.service
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now posadmin-bot.service
+   ```
+
+## Проверка и обновление
+
+```sh
+systemctl is-enabled posadmin-bot.service
+systemctl is-active posadmin-bot.service
+sudo journalctl -u posadmin-bot.service -n 50 --no-pager
+```
+
+Ожидаемые состояния — `enabled` и `active`. Отправьте боту `/start` в Telegram и откройте меню «Продукты». При ошибке `409 Conflict` проверьте, где ещё запущен бот с этим токеном.
+
+Для обновления остановите `posadmin-bot.service`, замените файлы проекта и снова выполните `npm ci --omit=dev` в папке бота. Если изменился файл службы, переустановите его и выполните `sudo systemctl daemon-reload`. Запустите обновлённого бота командой `sudo systemctl start posadmin-bot.service` и повторите проверку. После правок только в `/etc/posadmin-bot.env` достаточно `sudo systemctl restart posadmin-bot.service`.
+
+Бот хранит текущие шаги диалогов в памяти. После перезапуска незавершённую заявку в Telegram нужно начать заново.

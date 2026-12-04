@@ -49,15 +49,15 @@ const formFields = ["contactMethod", "contact", "task", "personalDataConsent"];
 
 type LaunchContactFormProps = {
   selection: ProjectEstimateSelection;
+  active: boolean;
   onBack: () => void;
   onComplete: () => void;
   onPendingChange?: (pending: boolean) => void;
 };
 
-function ProjectScopeCard({ scope, titleId, reserve = false }: { scope: ResolvedProjectScope; titleId?: string; reserve?: boolean }) {
-  const Card = reserve ? "div" : "aside";
+function ProjectScopeCard({ scope, titleId }: { scope: ResolvedProjectScope; titleId: string }) {
   return (
-    <Card className={`${styles.scope}${reserve ? ` ${styles.scopeReserve}` : ""}`} aria-labelledby={titleId} aria-hidden={reserve || undefined} inert={reserve || undefined}>
+    <aside className={styles.scope} aria-labelledby={titleId}>
       <h4 id={titleId}>Ваш проект</h4>
       <p className={styles.scopeMeta}>{scope.concept.label}</p>
       <dl className={styles.equipmentSummary}>
@@ -65,8 +65,8 @@ function ProjectScopeCard({ scope, titleId, reserve = false }: { scope: Resolved
           <div key={id}><dt>{label}</dt><dd>{quantity} шт.</dd></div>
         ))}
       </dl>
-      <AnimatedDetails className={`${styles.comment} ${styles.scopeDetails}`} open={reserve || undefined}>
-        <summary data-button-motion="fade" data-button-reveal={reserve ? "off" : undefined}>
+      <AnimatedDetails className={`${styles.comment} ${styles.scopeDetails}`}>
+        <summary data-button-motion="fade">
           <span>Состав проекта</span>
           <span className={styles.scopeCount}>{scope.works.length + scope.capabilities.length}</span>
           <UiIcon name="chevron-down" size={16} />
@@ -79,11 +79,11 @@ function ProjectScopeCard({ scope, titleId, reserve = false }: { scope: Resolved
           <ul>{scope.capabilities.map(({ id, title }) => <li key={id}>{title}</li>)}</ul>
         </div>}
       </AnimatedDetails>
-    </Card>
+    </aside>
   );
 }
 
-export function LaunchContactForm({ selection, onBack, onComplete, onPendingChange }: LaunchContactFormProps) {
+export function LaunchContactForm({ selection, active, onBack, onComplete, onPendingChange }: LaunchContactFormProps) {
   const [channel, setChannel] = useState<ContactChannel>(channels[0]);
   const [contacts, setContacts] = useState<Partial<Record<ContactMethod, string>>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -261,10 +261,9 @@ export function LaunchContactForm({ selection, onBack, onComplete, onPendingChan
                 {equipmentLimitNote && <p id={taskHintId} className={styles.equipmentHint}>{equipmentLimitNote}</p>}
               </div>
             </div>
-            {scope && (
+            {active && scope && (
               <div className={styles.scopeSlot} data-stage-entry="" style={{ "--entry-index": contactFieldEntranceIndex + 2 } as CSSProperties}>
                 <ProjectScopeCard scope={scope} titleId={scopeTitleId} />
-                <ProjectScopeCard scope={scope} reserve />
               </div>
             )}
           </div>

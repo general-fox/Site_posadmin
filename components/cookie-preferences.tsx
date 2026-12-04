@@ -14,7 +14,6 @@ const counterId = getMetrikaId(process.env.NEXT_PUBLIC_YANDEX_METRIKA_ID);
 
 export function CookiePreferences() {
   const pathname = usePathname();
-  const isAdmin = pathname === "/admin" || pathname?.startsWith("/admin/");
   const [ready, setReady] = useState(false);
   const [available, setAvailable] = useState(false);
   const [consent, setConsent] = useState<CookieConsent | null>(null);
@@ -27,7 +26,7 @@ export function CookiePreferences() {
   const descriptionId = useId();
   const bannerId = useId();
   consentRef.current = consent;
-  const mayRun = ready && available && consent?.analytics === true && !isAdmin && analyticsPagePath(pathname ?? "") !== null;
+  const mayRun = ready && available && consent?.analytics === true && analyticsPagePath(pathname ?? "") !== null;
 
   useEffect(() => {
     setAvailable(counterId !== null && isAnalyticsEnvironment(
@@ -38,7 +37,6 @@ export function CookiePreferences() {
     setConsent(readCookieConsent());
     setReady(true);
     const show = () => {
-      if (window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/")) return;
       setSavedNotice("");
       setOpened(true);
     };
@@ -94,11 +92,11 @@ export function CookiePreferences() {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (opened && !isAdmin) {
+    if (opened) {
       if (!dialog.open) dialog.showModal();
       titleRef.current?.focus();
     } else if (dialog.open) dialog.close();
-  }, [opened, isAdmin]);
+  }, [opened]);
 
   const close = () => {
     dialogRef.current?.close();
@@ -120,7 +118,7 @@ export function CookiePreferences() {
     else setOpened(true);
   };
 
-  if (!ready || isAdmin) return null;
+  if (!ready) return null;
   return <>
     {available && !consent && !opened && <aside className={styles.banner} aria-labelledby={bannerId} data-lenis-prevent>
       <div className={styles.bannerText}>
@@ -144,7 +142,7 @@ export function CookiePreferences() {
         {savedNotice.startsWith("Браузер") && <p className={styles.storageNotice}>{savedNotice}</p>}
         <section className={styles.category} aria-labelledby={`${titleId}-necessary`}>
           <div className={styles.categoryHeading}><h3 id={`${titleId}-necessary`}>Необходимые данные</h3><span>Всегда доступны</span></div>
-          <p>Сохраняют выбранные настройки на 180 дней. Для входа сотрудников в служебную часть сайта используется отдельный cookie сессии.</p>
+          <p>Сохраняют выбранные настройки на 180 дней.</p>
         </section>
         <section className={styles.category} aria-labelledby={`${titleId}-analytics`}>
           <div className={styles.categoryHeading}><h3 id={`${titleId}-analytics`}>Яндекс Метрика</h3><span>{available && consent?.analytics ? "Разрешена" : "Отключена"}</span></div>

@@ -25,15 +25,12 @@
 .plan { display: block; width: 100%; height: 100%; overflow: visible; }
 
 .chairs { fill: #bfb7a9; }
-.tableDepth { fill: #cec6b8; }
-.tableSurface { fill: #ede8df; stroke: #f7f4ed; stroke-width: 1.5; }
+.tableDepth, .tableSurface { fill: #ede8df; }
 .tableNumber { fill: #34312c; font-size: 26px; font-weight: 650; }
 .tableTime { fill: #274c85; font-size: 20px; font-weight: 630; }
-[data-booked="true"] .tableDepth { fill: #b9c9e6; }
-[data-booked="true"] .tableSurface { fill: #dbe7fc; stroke: #f0f5ff; }
+[data-booked="true"][data-selected="false"] :is(.tableDepth, .tableSurface) { fill: #dbe7fc; }
 [data-booked="true"] .tableNumber { fill: #234779; font-size: 23px; }
-[data-selected="true"] .tableSurface { fill: var(--action); stroke: #477df3; }
-[data-selected="true"] .tableDepth { fill: #164ab9; }
+[data-selected="true"] :is(.tableDepth, .tableSurface) { fill: var(--action); }
 [data-selected="true"] :is(.tableNumber, .tableTime) { fill: var(--milk); }
 
 .tableButton { cursor: pointer; outline: none; }

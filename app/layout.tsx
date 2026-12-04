@@ -15,7 +15,7 @@ import { SEARCH_INDEXING_ENABLED } from "@/lib/seo-policy";
 import { CookiePreferences } from "@/components/cookie-preferences";
 
 const inter = localFont({
-  src: "../public/fonts/inter/Inter-Variable.ttf",
+  src: "../public/fonts/inter/Inter-Variable.woff2",
   variable: "--font-inter-local",
   weight: "100 900",
   display: "swap",

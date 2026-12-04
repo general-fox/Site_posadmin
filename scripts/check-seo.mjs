@@ -153,7 +153,6 @@ await Promise.all([...downloads].map(async (path) => {
 const robots = await (await get("/robots.txt")).text();
 assert.match(robots, /Allow: \//);
 assert.match(robots, /Disallow: \/api\//);
-assert.match(robots, /Disallow: \/admin/);
 assert.ok(!/^Disallow:\s*\/\s*$/m.test(robots), "public pages crawlable so robots can read indexing metadata");
 if (preview) {
   assert.doesNotMatch(robots, /^(?:Sitemap|Host):/m, "preview does not advertise production sitemap or host");
@@ -162,7 +161,7 @@ if (preview) {
 }
 assert.ok(!robots.includes("Disallow: /_next"), "CSS/JS crawlable");
 
-for (const path of ["/missing-seo-check", "/services/missing-seo-check"]) {
+for (const path of ["/missing-seo-check", "/services/missing-seo-check", "/admin"]) {
   const response = await get(path);
   assert.equal(response.status, 404, `${path}: real 404`);
   const html = await response.text();
@@ -202,12 +201,9 @@ const trailing = await get("/services/", { redirect: "manual" });
 assert.equal(trailing.status, 308, "trailing slash normalized");
 const api = await get("/api/callback");
 assert.match(api.headers.get("x-robots-tag") ?? "", /noindex/, "API noindex header (read-only GET)");
-const admin = await getPage("/admin");
-assert.equal(admin.status, 200, "admin login available");
-assert.match(admin.headers.get("x-robots-tag") ?? "", /noindex/, "admin noindex header");
-const adminHtml = await admin.text();
-assert.match(meta(adminHtml, "robots") ?? "", /noindex/, "admin noindex metadata");
-assert.equal(tags(adminHtml, "link").filter((tag) => tag.rel === "canonical").length, 0, "admin has no inherited canonical");
+for (const path of ["/api/admin/session", "/api/admin/pricing"]) {
+  assert.equal((await get(path)).status, 404, `${path}: retired route`);
+}
 const image = await get("/opengraph-image");
 assert.equal(image.status, 200, "OG image generated");
 assert.match(image.headers.get("content-type") ?? "", /image\/png/);
@@ -215,4 +211,4 @@ const bytes = new DataView(await image.arrayBuffer());
 assert.equal(bytes.getUint32(16), 1200, "OG width");
 assert.equal(bytes.getUint32(20), 630, "OG height");
 assert.equal((await get("/icon.svg")).status, 200, "site icon");
-console.log(`SEO checks passed (${preview ? "preview/noindex" : "indexable"}): ${pages.length} pages, metadata, SSR, structured data, internal links, robots, sitemap, redirects, 404, admin/API headers, OG image.`);
+console.log(`SEO checks passed (${preview ? "preview/noindex" : "indexable"}): ${pages.length} pages, metadata, SSR, structured data, internal links, robots, sitemap, redirects, 404, API headers, OG image.`);

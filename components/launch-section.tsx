@@ -108,10 +108,10 @@ export function LaunchSection() {
   return (
     <section id="launch" className={`${ui.section} ${styles.section}`} aria-labelledby="launch-title">
       <div className={ui.shell}>
-        <div className={ui.sectionHeader}>
+        <div className={`${ui.sectionHeader} ${styles.headingRow}`}>
           <SectionReveal>
             <p className={ui.eyebrow}>Проект · автоматизация</p>
-            <h2 ref={headingRef} id="launch-title" className={ui.heading}>Расчет автоматизации r_keeper</h2>
+            <h2 ref={headingRef} id="launch-title" className={ui.heading}>Запрос проекта r_keeper</h2>
           </SectionReveal>
           <p ref={descriptionRef} className={ui.lead} data-scroll-reveal=""><RevealLines>Выберите формат заведения, укажите оборудование и нужные работы. Менеджер подготовит смету и отправит её выбранным способом.</RevealLines></p>
         </div>
@@ -259,6 +259,7 @@ export function LaunchSection() {
             <div ref={contactRevealRef} className={styles.stage} inert={activePanel !== "contacts"} data-scroll-reveal="">
               <LaunchContactForm
                 selection={selection}
+                active={activePanel === "contacts"}
                 onBack={goToPreviousStep}
                 onComplete={() => setComplete(true)}
                 onPendingChange={setSubmitting}

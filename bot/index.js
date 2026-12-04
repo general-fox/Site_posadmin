@@ -19,20 +19,27 @@ const EMOJI = {
   question: process.env.EMOJI_QUESTION || "",
   rezebra: process.env.EMOJI_REZEBRA || "",
   loyalty: process.env.EMOJI_LOYALTY || "",
+  foxControl: "5326030438001549089",
   soon: process.env.EMOJI_SOON || "",
   edit: process.env.EMOJI_EDIT || "",
   phone: process.env.EMOJI_PHONE || "",
 };
 
 if (!token) {
-  console.error(
-    "Нет BOT_TOKEN. Скопируйте bot/.env.example → bot/.env и вставьте токен.",
-  );
+  console.error("Укажите BOT_TOKEN в конфигурации запуска бота.");
   process.exit(1);
 }
 
-const bot = new Bot(token);
+const bot = new Bot(token, { client: { timeoutSeconds: 40 } });
 const sessions = new Map();
+
+function logBotError(message, error) {
+  if (error instanceof GrammyError) {
+    console.error(`${message} (Telegram API ${error.error_code}).`);
+  } else {
+    console.error(error instanceof HttpError ? `${message} (сетевая ошибка).` : `${message}.`);
+  }
+}
 
 function ce(id, fallback) {
   if (!id) return fallback;
@@ -69,11 +76,16 @@ const editQuestionMenu = new InlineKeyboard().text(
   "← Назад",
   "edit:back_to_contact",
 );
-const sectionMenu = new InlineKeyboard().text("← Назад", "section:back");
-const productsMenu = icon(
-  new InlineKeyboard().url("Открыть ReZebra", "https://rezebra.ru/"),
-  EMOJI.web,
-)
+const servicesMenu = icon(
+  new InlineKeyboard()
+    .text("← Назад", "section:back")
+    .text("Оставить заявку", "menu:request"),
+  EMOJI.request,
+);
+const productsMenu = new InlineKeyboard();
+icon(productsMenu.url("Открыть ReZebra", "https://rezebra.ru/"), EMOJI.web).row();
+icon(productsMenu.url("Открыть демо ReZebra", "https://rezebra.rk7.online/"), EMOJI.web).row();
+icon(productsMenu.url("Открыть Fox Control", "https://foxcontrol.ru/"), EMOJI.web)
   .row()
   .text("← Назад", "section:back");
 
@@ -166,7 +178,7 @@ async function contactReceived(ctx, session, contact) {
         parse_mode: "HTML",
       });
     } catch (error) {
-      console.error("Не удалось зарегистрировать заявку:", error);
+      logBotError("Не удалось зарегистрировать заявку", error);
       session.step = "contact_choice";
       await ctx.reply(
         `${ce(EMOJI.warning, "⚠️")} Не удалось зарегистрировать заявку. Пожалуйста, попробуйте ещё раз.`,
@@ -228,9 +240,12 @@ const SERVICES_TEXT =
 const PRODUCTS_TEXT =
   `${ce(EMOJI.products, "📦")} <b>Продукты POSADMIN</b>\n\n` +
   `${ce(EMOJI.rezebra, "🦓")} <b>ReZebra</b> — система бронирования для заведений. ` +
-  "Помогает организовать работу с бронями и гостями.\n\n" +
+  "Помогает организовать работу с бронями и гостями.\n" +
+  "Вход в демо — логин <code>Demo</code>, пароль <code>Demo</code>.\n\n" +
   `${ce(EMOJI.loyalty, "🎁")} <b>FexBonus</b> — система лояльности для работы с постоянными ` +
   "гостями и персональными предложениями.\n\n" +
+  `${ce(EMOJI.foxControl, "🫥")} <b>Fox Control</b> — отчёты по сменам и уведомления в Telegram ` +
+  "об удалениях, скидках и переносах позиций в r_keeper.\n\n" +
   `${ce(EMOJI.soon, "🚀")} <b>Скоро в едином пространстве</b>\n` +
   "ReZebra и FexBonus будут объединены для более удобного управления " +
   "заведением. В планах:\n\n" +
@@ -273,7 +288,7 @@ bot.callbackQuery("menu:services", async (ctx) => {
   await ctx.answerCallbackQuery();
   await ctx.editMessageText(SERVICES_TEXT, {
     parse_mode: "HTML",
-    reply_markup: sectionMenu,
+    reply_markup: servicesMenu,
   });
 });
 
@@ -447,20 +462,38 @@ bot.on("message:text", async (ctx) => {
   }
 });
 
-bot.catch((err) => {
-  const error = err.error;
+bot.catch(({ error }) => logBotError("Ошибка при обработке сообщения", error));
 
-  if (error instanceof GrammyError) {
-    console.error("Grammy error:", error.description);
-  } else if (error instanceof HttpError) {
-    console.error("HTTP error:", error);
-  } else {
-    console.error("Error:", error);
+const startup = new AbortController();
+let shutdown;
+
+function stopBot() {
+  if (shutdown) return;
+  startup.abort();
+  shutdown = bot.stop().catch((error) => {
+    logBotError("Не удалось подтвердить остановку бота", error);
+    process.exitCode = 1;
+  });
+}
+
+process.on("SIGINT", stopBot);
+process.on("SIGTERM", stopBot);
+
+try {
+  // Pass the signal to the initial getMe request, before starting long polling.
+  await bot.init(startup.signal);
+  if (!startup.signal.aborted) {
+    await bot.start({
+      onStart: (info) => {
+        if (!startup.signal.aborted) console.log(`Бот @${info.username} запущен`);
+      },
+    });
   }
-});
-
-bot.start({
-  onStart: (info) => {
-    console.log(`Бот @${info.username} запущен`);
-  },
-});
+} catch (error) {
+  if (!startup.signal.aborted) {
+    logBotError("Работа бота прервана", error);
+    process.exitCode = 1;
+  }
+} finally {
+  await shutdown;
+}

@@ -1,0 +1,24 @@
+[Unit]
+Description=Posadmin Telegram bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=posadmin-bot
+Group=posadmin-bot
+WorkingDirectory=/opt/posadmin/bot
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/posadmin-bot.env
+ExecStart=/usr/bin/node /opt/posadmin/bot/index.js
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=150s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

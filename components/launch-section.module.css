@@ -148,7 +148,7 @@
   gap: clamp(16px, 2.4vw, 24px);
 }
 
-.stage[inert] { opacity: 0; }
+.stage[inert] { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   .panels[data-step-return] > .stage:not([inert]) { animation: step-return 180ms ease-out; }
@@ -428,7 +428,7 @@
 }
 
 @media (min-width: 768px) {
-  .stage > .actions { margin-top: auto; }
+  .section .headingRow { grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr); }
 }
 
 @media (min-width: 1000px) {
@@ -449,7 +449,6 @@
     background: transparent;
   }
   .stepNumber > svg { width: 100%; height: auto; }
-  .stage[inert] { display: none; }
   .setupGrid[data-setup-step="venue"] > [data-setup-group="equipment"],
   .setupGrid[data-setup-step="equipment"] > [data-setup-group="venue"] {
     display: none;

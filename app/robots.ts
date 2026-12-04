@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/", "/admin"],
+      disallow: "/api/",
     },
     // A staging server remains crawlable so robots can read its noindex tags.
     ...(SEARCH_INDEXING_ENABLED ? {

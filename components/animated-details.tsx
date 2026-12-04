@@ -6,7 +6,7 @@ import { RevealLines } from "./marketing-ui";
 import styles from "./animated-details.module.css";
 
 type Props = ComponentPropsWithRef<"details"> & {
-  keepStartVisible?: boolean;
+  mobileScrollAssist?: boolean;
   clipClassName?: string;
   bodyClassName?: string;
   motion?: "disclosure" | "panel";
@@ -21,6 +21,7 @@ const closePanel = new WeakMap<HTMLDetailsElement, () => void>();
 const openDuration = 400;
 const closeDuration = 370;
 const heightEasing = "cubic-bezier(.36,0,.64,1)";
+const mobileHeightEasing = "cubic-bezier(.38,.06,.24,1)";
 
 export function closeAnimatedDetails(details: HTMLDetailsElement) {
   const close = closePanel.get(details);
@@ -67,7 +68,7 @@ function panelFrames(from: number, target: number, opacity: string, open: boolea
 }
 
 /** Animated on activation; native details and their form contents work before hydration. */
-export function AnimatedDetails({ ref, children, keepStartVisible = false, clipClassName, bodyClassName, motion = "disclosure", name, ...props }: Props) {
+export function AnimatedDetails({ ref, children, mobileScrollAssist = false, clipClassName, bodyClassName, motion = "disclosure", name, ...props }: Props) {
   const element = useRef<HTMLDetailsElement>(null);
   const isPanel = motion === "panel";
   useImperativeHandle(ref, () => element.current!, []);
@@ -76,6 +77,7 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
     const clip = details.querySelector<HTMLElement>(":scope > [data-answer-clip]")!;
     const body = clip.firstElementChild as HTMLElement;
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mobile = mobileScrollAssist ? window.matchMedia("(max-width: 767px)") : null;
     let expansion: Animation | null = null;
     let fade: Animation | null = null;
     let resize: ResizeObserver | null = null;
@@ -88,12 +90,15 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
       expansion = fade = null;
     }
     function move(open: boolean) {
-      const from = details.open ? layoutHeight(clip) : 0;
-      const opacity = isPanel && !details.open ? "0" : getComputedStyle(isPanel ? clip : body).opacity;
-      const restoreAnswer = !isPanel && open && details.dataset.answerMotion === "closing" && details.hasAttribute("data-answer-lines");
+      const softMobile = mobile?.matches === true;
+      const canAnimate = !preference.matches && typeof clip.animate === "function";
+      const wasOpen = details.open;
+      const from = wasOpen ? layoutHeight(clip) : 0;
+      const opacity = (isPanel || softMobile) && !wasOpen ? "0" : getComputedStyle(isPanel ? clip : body).opacity;
+      const restoreAnswer = !isPanel && !softMobile && open && details.dataset.answerMotion === "closing" && details.hasAttribute("data-answer-lines");
       stop();
       readingScroll?.cancel();
-      readingScroll = open && keepStartVisible ? prepareDisclosureScroll(details, body) : undefined;
+      readingScroll = open && softMobile && canAnimate ? prepareDisclosureScroll(details, body) : undefined;
       if (open) {
         if (name) {
           for (const sibling of document.querySelectorAll<HTMLDetailsElement>("details[open][name]")) {
@@ -113,7 +118,7 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
       const finish = (animateLines: boolean) => {
         stop();
         if (open) {
-          if (!isPanel && animateLines && !restoreAnswer && !preference.matches) {
+          if (!isPanel && !softMobile && animateLines && !restoreAnswer && !preference.matches) {
             numberLines(body);
             details.dataset.answerLines = "";
           }
@@ -125,19 +130,21 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
         delete details.dataset.answerMotion;
         clip.inert = false;
       };
-      readingScroll?.whileOpening(openDuration);
-      if (preference.matches || typeof clip.animate !== "function") { finish(false); return; }
-      const duration = open ? openDuration : closeDuration;
+      if (!canAnimate) { finish(false); return; }
+      const duration = softMobile ? (open ? 520 : 430) : (open ? openDuration : closeDuration);
+      const easing = softMobile ? mobileHeightEasing : heightEasing;
       let target = open ? layoutHeight(body) : 0;
       const frames = () => isPanel ? panelFrames(from, target, opacity, open)
         : [{ height: `${from}px` }, { height: `${target}px` }];
-      expansion = clip.animate(frames(), { duration, easing: heightEasing, fill: "both" });
+      expansion = clip.animate(frames(), { duration, easing, fill: "both" });
       const current = expansion;
       expansion.onfinish = () => { if (expansion === current) finish(true); };
-      if (!isPanel && !open) fade = body.animate([{ opacity }, { opacity: 0 }], { duration, fill: "both" });
+      if (softMobile) fade = body.animate([{ opacity }, { opacity: open ? 1 : 0 }], { duration, easing, fill: "both" });
+      else if (!isPanel && !open) fade = body.animate([{ opacity }, { opacity: 0 }], { duration, fill: "both" });
       else if (restoreAnswer) fade = body.animate([{ opacity }, { opacity: 1 }], { duration, easing: heightEasing, fill: "both" });
+      readingScroll?.whileOpening(duration);
       if (open && typeof ResizeObserver === "function") {
-        // The admin history and form validation can change the content during expansion.
+        // Form validation or other content changes can resize the open answer.
         resize = new ResizeObserver(() => {
           const height = layoutHeight(body);
           if (current !== expansion || height === target) return;
@@ -171,7 +178,7 @@ export function AnimatedDetails({ ref, children, keepStartVisible = false, clipC
       readingScroll?.cancel();
       stop();
     };
-  }, [isPanel, keepStartVisible, name]);
+  }, [isPanel, mobileScrollAssist, name]);
 
   const [summary, ...content] = Children.toArray(children);
   return <details {...props} ref={element} name={name}>

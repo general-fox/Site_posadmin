@@ -119,18 +119,3 @@ export function ProductBrowserChrome({ title }: { title: string }) {
     <span className={styles.windowIcon} />
   </div>;
 }
-
-export function ProductPreviewFrame({ title, label, children, device = "browser", continuous = false }: {
-  title: string;
-  label: string;
-  children: ReactNode | ((phase: PreviewPhase) => ReactNode);
-  device?: "browser" | "tablet";
-  continuous?: boolean;
-}) {
-  return <ProductPreviewScene label={label} className={device === "tablet" ? styles.tablet : styles.window} continuous={continuous}>
-    {(phase) => <>
-      {device === "browser" && <ProductBrowserChrome title={title} />}
-      <div className={styles.screen}>{typeof children === "function" ? children(phase) : children}</div>
-    </>}
-  </ProductPreviewScene>;
-}

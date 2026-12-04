@@ -138,7 +138,7 @@ function ModuleCard({ anchorId, name, features, price, selected, required, onCha
       </div>
     </div>
     {children}
-    <AnimatedDetails keepStartVisible className={styles.details}>
+    <AnimatedDetails mobileScrollAssist className={styles.details}>
       <summary data-button-reveal="off">Что входит <UiIcon name="plus" /></summary>
       <ul>{features.map((feature) => <li key={feature}><UiIcon name="check" size={14} />{feature}</li>)}</ul>
     </AnimatedDetails>

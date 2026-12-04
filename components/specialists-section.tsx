@@ -92,7 +92,7 @@ export function SpecialistsSection() {
       </SectionReveal>
       <SectionReveal className={styles.questions} motion="scale" sequence blur={false} after={headingRef}>
         {COMPANY_DETAILS.map(({ id, title, caption, content }) => (
-          <AnimatedDetails key={id} className={styles.question} id={`about-${id}`} name="about-questions" data-reveal-item="" keepStartVisible bodyClassName={styles.answer}>
+          <AnimatedDetails key={id} className={styles.question} id={`about-${id}`} name="about-questions" data-reveal-item="" mobileScrollAssist bodyClassName={styles.answer}>
             <summary className={styles.questionTitle} data-button-reveal="off">
               <h3>{title}</h3>
               <span className={styles.questionCaption}>{caption}</span>

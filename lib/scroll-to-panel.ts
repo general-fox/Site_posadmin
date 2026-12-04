@@ -1,4 +1,4 @@
-// Keep the summary and roughly two lines of its answer together at the lower edge.
+// Show as much of the answer as fits while keeping its summary below the header.
 function readingNudge(details: HTMLDetailsElement, body: HTMLElement) {
   const summary = details.querySelector(":scope > summary");
   if (!summary || !details.open || !details.isConnected) return 0;
@@ -14,11 +14,9 @@ function readingNudge(details: HTMLDetailsElement, body: HTMLElement) {
   const summaryTop = summary.getBoundingClientRect().top;
   if (summaryTop < top || summaryTop >= bottom) return 0;
 
-  const firstLine = body.querySelector("[data-reveal-line-word], [data-answer-item], [data-answer-link]") ?? body;
-  const lineHeight = parseFloat(getComputedStyle(firstLine).lineHeight) || 24;
-  const readingEnd = Math.min(body.getBoundingClientRect().bottom, firstLine.getBoundingClientRect().top + 2 * lineHeight);
+  const readingEnd = body.getBoundingClientRect().bottom;
   const remaining = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
-  return Math.max(0, Math.min(readingEnd + 12 - bottom, 96, summaryTop - top - 8, remaining));
+  return Math.max(0, Math.min(readingEnd + 12 - bottom, summaryTop - top - 16, remaining));
 }
 
 /** Track intent from the activating click and keep any short scroll within the expansion. */
