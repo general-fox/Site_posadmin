@@ -9,6 +9,7 @@ export function enableHomeScrollReplay(root: HTMLElement) {
   const events = new AbortController();
   let lastY = window.scrollY;
   let direction = 0;
+  let viewportWidth = document.documentElement.clientWidth;
 
   function clearPreview(node: HTMLElement) {
     returning.delete(node);
@@ -55,9 +56,13 @@ export function enableHomeScrollReplay(root: HTMLElement) {
       clearPreview(node);
 
       const text = node.hasAttribute("data-reveal-text");
+      const blur = node.hasAttribute("data-reveal-text-blur")
+        ? getComputedStyle(node).getPropertyValue("--entrance-text-blur").trim() || "7px"
+        : "";
       const frames = text ? [
-        { opacity: 0.24 },
-        { opacity: 1 },
+        { opacity: 0.24, ...(blur && { filter: `blur(${blur})` }) },
+        ...(blur ? [{ opacity: 0.65, filter: "blur(0px)", offset: 0.65 }] : []),
+        { opacity: 1, ...(blur && { filter: "blur(0px)" }) },
       ] : [
         { opacity: 0.24, scale: "0.95", translate: "0 12px" },
         { opacity: 1, scale: "1", translate: "0 0" },
@@ -77,7 +82,12 @@ export function enableHomeScrollReplay(root: HTMLElement) {
     if (!node.closest(excluded)) observer.observe(node);
   });
   const reset = () => { direction = 0; lastY = window.scrollY; cancelActive(); };
-  window.addEventListener("resize", reset, { signal: events.signal });
+  window.addEventListener("resize", () => {
+    const width = document.documentElement.clientWidth;
+    if (width === viewportWidth) return;
+    viewportWidth = width;
+    reset();
+  }, { signal: events.signal });
   document.addEventListener("visibilitychange", reset, { signal: events.signal });
   const finishInteraction = (event: Event) => {
     const target = event.target;

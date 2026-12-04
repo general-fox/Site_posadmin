@@ -114,6 +114,7 @@
 [data-reveal-word], [data-reveal-line-word] { display: inline-block; vertical-align: baseline; }
 @media (prefers-reduced-motion: no-preference) {
   [data-replay-pending] { opacity: .24; }
+  [data-replay-pending][data-reveal-text-blur] { filter: blur(var(--entrance-text-blur, 7px)); }
   /* Reserve the first frame until hydration; the noscript rule keeps it readable without JS. */
   [data-reveal-on-load]:not([data-reveal-state]) { opacity: 0; }
   :where(button, summary, [role="button"], input[type="button"], input[type="submit"], input[type="reset"], [data-button-reveal]):not([data-button-reveal="off"]):not([data-button-entrance]),

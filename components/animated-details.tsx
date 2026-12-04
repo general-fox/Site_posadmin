@@ -95,7 +95,7 @@ export function AnimatedDetails({ ref, children, mobileScrollAssist = false, cli
       const wasOpen = details.open;
       const from = wasOpen ? layoutHeight(clip) : 0;
       const opacity = (isPanel || softMobile) && !wasOpen ? "0" : getComputedStyle(isPanel ? clip : body).opacity;
-      const restoreAnswer = !isPanel && !softMobile && open && details.dataset.answerMotion === "closing" && details.hasAttribute("data-answer-lines");
+      const restoreAnswer = !isPanel && open && details.dataset.answerMotion === "closing" && details.hasAttribute("data-answer-lines");
       stop();
       readingScroll?.cancel();
       readingScroll = open && softMobile && canAnimate ? prepareDisclosureScroll(details, body) : undefined;
@@ -131,6 +131,10 @@ export function AnimatedDetails({ ref, children, mobileScrollAssist = false, cli
         clip.inert = false;
       };
       if (!canAnimate) { finish(false); return; }
+      if (softMobile && open && !restoreAnswer) {
+        numberLines(body);
+        details.dataset.answerLines = "";
+      }
       const duration = softMobile ? (open ? 520 : 430) : (open ? openDuration : closeDuration);
       const easing = softMobile ? mobileHeightEasing : heightEasing;
       let target = open ? layoutHeight(body) : 0;

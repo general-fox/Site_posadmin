@@ -142,9 +142,10 @@ export function useScrollReveal<T extends HTMLElement>({
       const control = anchor.matches(controlSelector) || anchor.hasAttribute("data-button-group");
       const textMode = control ? null : anchor.matches("h1,h2,h3,h4,h5,h6") ? "words" : anchor.matches("p") ? "lines" : null;
       const words = textMode ? Array.from(anchor.querySelectorAll<HTMLElement>(textMode === "words" ? "[data-reveal-word]" : "[data-reveal-line-word]")) : [];
-      const text = textMode !== null || anchor.matches("a,legend,span");
+      const text = !control && (textMode !== null || anchor.matches("a:not([data-product-motion-card]),legend,span"));
       anchor.dataset.revealTarget = "";
       if (text) anchor.dataset.revealText = "";
+      if (textMode && blur) anchor.dataset.revealTextBlur = "";
       return {
         anchor, text, textMode, phase: "waiting", animations: [],
         units: (words.length ? words : [anchor]).map((node, word) => {
@@ -177,7 +178,7 @@ export function useScrollReveal<T extends HTMLElement>({
     };
     const firstFrame = (unit: Unit, textMode: Group["textMode"]): Keyframe => ({
       opacity: 0,
-      ...(unit.moves ? { translate: `0 ${distance}px` } : {}),
+      ...(unit.moves && distance !== 0 ? { translate: `0 ${distance}px` } : {}),
       ...(unit.moves && scaleIn ? { scale: "0.92" } : {}),
       ...(blur && unit.filter === "none" && (textMode || (unit.moves && blur === "media"))
         ? { filter: `blur(${textMode ? textBlurRadius : blurRadius})` } : {}),
@@ -374,6 +375,7 @@ export function useScrollReveal<T extends HTMLElement>({
       targets.forEach((target) => {
         delete target.dataset.revealTarget;
         delete target.dataset.revealText;
+        delete target.dataset.revealTextBlur;
         delete target.dataset.revealState;
         delete target.dataset.revealStartedAt;
       });
