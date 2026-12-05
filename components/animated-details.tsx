@@ -135,7 +135,7 @@ export function AnimatedDetails({ ref, children, mobileScrollAssist = false, cli
         numberLines(body);
         details.dataset.answerLines = "";
       }
-      const duration = softMobile ? (open ? 520 : 430) : (open ? openDuration : closeDuration);
+      const duration = softMobile ? (open ? 800 : 430) : (open ? openDuration : closeDuration);
       const easing = softMobile ? mobileHeightEasing : heightEasing;
       let target = open ? layoutHeight(body) : 0;
       const frames = () => isPanel ? panelFrames(from, target, opacity, open)
@@ -185,7 +185,7 @@ export function AnimatedDetails({ ref, children, mobileScrollAssist = false, cli
   }, [isPanel, mobileScrollAssist, name]);
 
   const [summary, ...content] = Children.toArray(children);
-  return <details {...props} ref={element} name={name}>
+  return <details {...props} ref={element} name={name} data-mobile-reading={mobileScrollAssist ? "" : undefined}>
     {summary}
     <div className={`${styles.clip} ${clipClassName ?? ""}`} data-answer-clip="">
       <div className={`${styles.body} ${bodyClassName ?? ""}`} data-answer-body="">{isPanel ? content : prepareContent(content)}</div>

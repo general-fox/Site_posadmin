@@ -101,6 +101,16 @@ export function useScrollReveal<T extends HTMLElement>({
     const easing = rootStyle.getPropertyValue("--entrance-fade-ease").trim() || "cubic-bezier(.22, .61, .36, 1)";
     const textEasing = rootStyle.getPropertyValue("--entrance-text-ease").trim() || easing;
     const advance = readNumber("--entrance-advance", 48);
+    const mobileViewport = window.innerWidth < 768 ? window.visualViewport : null;
+    const entranceBottom = () => {
+      if (window.innerWidth >= 768) return window.innerHeight + advance;
+      const viewport = window.visualViewport;
+      const height = viewport?.height ?? window.innerHeight;
+      // Wait until mobile content is visibly inside the screen, including browser chrome.
+      // A component may already request a later entrance, e.g. the support module cards.
+      const inset = Math.min(80, height * .12);
+      return (viewport?.offsetTop ?? 0) + height + Math.min(advance, -inset);
+    };
     const baseDelay = Math.max(0, delay * 1000 + readTime("--entrance-delay", 0));
     const preceding = after?.current;
     const targets: HTMLElement[] = [];
@@ -158,7 +168,7 @@ export function useScrollReveal<T extends HTMLElement>({
     let frame = 0;
     let timer = 0;
     let sequenceStart = 0;
-    const observer = new IntersectionObserver(queueCheck, { rootMargin: `0px 0px ${advance}px 0px` });
+    const observer = new IntersectionObserver(queueCheck, { rootMargin: `0px 0px ${entranceBottom() - window.innerHeight}px 0px` });
     const publish = () => {
       if (targets.includes(element)) return;
       element.dataset.revealState = groups.every((group) => group.phase === "settled") ? "settled"
@@ -271,7 +281,7 @@ export function useScrollReveal<T extends HTMLElement>({
         Math.round(a.bounds.top) - Math.round(b.bounds.top) || a.bounds.left - b.bounds.left);
       for (const { group, bounds } of pending) {
         if (bounds.bottom <= 0) { settle(group); continue; }
-        if (bounds.top > window.innerHeight + advance) {
+        if (bounds.top > entranceBottom()) {
           // A taller illustration may already be visible alongside steps that precede it.
           if (orderedTargets) break;
           continue;
@@ -306,7 +316,7 @@ export function useScrollReveal<T extends HTMLElement>({
     }
 
     groups.forEach((group) => {
-      const visible = group.anchor.getBoundingClientRect().top < window.innerHeight;
+      const visible = group.anchor.getBoundingClientRect().top < (window.innerWidth < 768 ? entranceBottom() : window.innerHeight);
       const waitingForHeading = preceding && preceding.dataset.revealState && preceding.dataset.revealState !== "settled";
       if (revealed.current.has(group.anchor) || keyboardFocused(group.anchor) ||
         (visible && !animateOnMount && !waitingForHeading)) settle(group);
@@ -355,6 +365,8 @@ export function useScrollReveal<T extends HTMLElement>({
     // Fallback for scrolls that cross a whole observer region in a single frame.
     window.addEventListener("scroll", queueCheck, { passive: true });
     window.addEventListener("resize", onResize);
+    mobileViewport?.addEventListener("resize", queueCheck);
+    mobileViewport?.addEventListener("scroll", queueCheck);
     element.addEventListener("focusin", settleInteraction);
     element.addEventListener("click", settleInteraction);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -369,6 +381,8 @@ export function useScrollReveal<T extends HTMLElement>({
       groups.forEach(clear);
       window.removeEventListener("scroll", queueCheck);
       window.removeEventListener("resize", onResize);
+      mobileViewport?.removeEventListener("resize", queueCheck);
+      mobileViewport?.removeEventListener("scroll", queueCheck);
       element.removeEventListener("focusin", settleInteraction);
       element.removeEventListener("click", settleInteraction);
       document.removeEventListener("visibilitychange", onVisibilityChange);

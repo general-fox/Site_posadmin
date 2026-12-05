@@ -36,14 +36,23 @@ export function ButtonEntrance() {
     let frame = 0;
     let timer = 0;
     let disposed = false;
+    const mobileViewport = window.innerWidth < 768 ? window.visualViewport : null;
+    const entranceBottom = () => {
+      if (window.innerWidth >= 768) return window.innerHeight - 12;
+      const viewport = window.visualViewport;
+      const height = viewport?.height ?? window.innerHeight;
+      return (viewport?.offsetTop ?? 0) + height - Math.min(80, height * .12);
+    };
     const supported = typeof IntersectionObserver === "function" && typeof HTMLElement.prototype.animate === "function";
+    // Keep observing the whole mobile viewport; the current visual viewport gate below
+    // remains accurate as the browser's address bar expands or collapses.
     const observer = supported ? new IntersectionObserver((changes) => {
       changes.forEach((change) => {
         const entry = entries.get(change.target as HTMLElement);
         if (entry) entry.inView = change.isIntersecting;
       });
       queueCheck();
-    }, { rootMargin: "0px 0px -12px 0px" }) : null;
+    }, { rootMargin: window.innerWidth < 768 ? "0px" : "0px 0px -12px 0px" }) : null;
 
     function settle(node: HTMLElement, entry: Entrance) {
       entry.animation?.cancel();
@@ -111,7 +120,7 @@ export function ButtonEntrance() {
         if (node.closest("[data-step-return]") && !node.closest("[inert]")) { settle(node, entry); return; }
         if (entry.phase !== "waiting" || document.hidden || !entry.inView) return;
         const bounds = node.getBoundingClientRect();
-        if (!bounds.width || !bounds.height || bounds.bottom <= 0 || bounds.top >= window.innerHeight - 12 || bounds.right <= 0 || bounds.left >= window.innerWidth) return;
+        if (!bounds.width || !bounds.height || bounds.bottom <= 0 || bounds.top >= entranceBottom() || bounds.right <= 0 || bounds.left >= window.innerWidth) return;
         if (hidden(node)) return;
         if (node.matches(":focus-visible") || node.querySelector(":focus-visible")) { settle(node, entry); return; }
         const dependency = dependencyTime(node);
@@ -179,6 +188,8 @@ export function ButtonEntrance() {
     };
     window.addEventListener("scroll", queueCheck, { passive: true });
     window.addEventListener("resize", queueCheck);
+    mobileViewport?.addEventListener("resize", queueCheck);
+    mobileViewport?.addEventListener("scroll", queueCheck);
     document.addEventListener("focusin", finishInteraction);
     document.addEventListener("focusout", queueCheck);
     document.addEventListener("click", finishInteraction);
@@ -192,6 +203,8 @@ export function ButtonEntrance() {
       mutations.disconnect();
       window.removeEventListener("scroll", queueCheck);
       window.removeEventListener("resize", queueCheck);
+      mobileViewport?.removeEventListener("resize", queueCheck);
+      mobileViewport?.removeEventListener("scroll", queueCheck);
       document.removeEventListener("focusin", finishInteraction);
       document.removeEventListener("focusout", queueCheck);
       document.removeEventListener("click", finishInteraction);

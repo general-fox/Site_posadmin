@@ -12,3 +12,17 @@
   60% { filter: blur(0px); }
   to { opacity: 1; filter: blur(0px); }
 }
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  /* Only the support and About lists use the slower mobile reading rhythm. */
+  :global([data-mobile-reading][data-answer-lines]) > :global([data-answer-clip]) > .body :is(:global([data-reveal-line-word]), :global([data-answer-link]), :global([data-answer-item])) {
+    animation-name: answer-line-in-mobile;
+    animation-duration: 840ms;
+    animation-delay: calc(80ms + min(calc(var(--answer-line, 0) * 90ms), 540ms));
+  }
+}
+@keyframes answer-line-in-mobile {
+  /* Sharpen in place: moving every word also made glyphs shimmer during scrolling. */
+  from { opacity: 0; filter: blur(3px); }
+  60% { filter: blur(0px); }
+  to { opacity: 1; filter: blur(0px); }
+}
