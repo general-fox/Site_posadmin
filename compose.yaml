@@ -1,0 +1,75 @@
+name: posadmin
+
+services:
+  web:
+    build:
+      context: .
+      args:
+        SITE_NOINDEX: ${SITE_NOINDEX:-false}
+        GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
+        YANDEX_SITE_VERIFICATION: ${YANDEX_SITE_VERIFICATION:-}
+        NEXT_PUBLIC_YANDEX_METRIKA_ID: ${NEXT_PUBLIC_YANDEX_METRIKA_ID:-}
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      NEXT_PUBLIC_REVIEW_DEMO: "false"
+      POSADMIN_DATA_DIR: /var/lib/posadmin
+      SITE_NOINDEX: ${SITE_NOINDEX:-false}
+      GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
+      YANDEX_SITE_VERIFICATION: ${YANDEX_SITE_VERIFICATION:-}
+      NEXT_PUBLIC_YANDEX_METRIKA_ID: ${NEXT_PUBLIC_YANDEX_METRIKA_ID:-}
+    ports:
+      - "127.0.0.1:${POSADMIN_WEB_PORT:-3000}:3000"
+    volumes:
+      - data:/var/lib/posadmin
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/pricing', { signal: AbortSignal.timeout(4000) }).then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Enable only after stopping every other polling instance of this bot.
+  bot:
+    profiles: [bot]
+    build:
+      context: ./bot
+    env_file:
+      - ./bot/.env
+    environment:
+      NODE_ENV: production
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 150s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  data:

@@ -1,6 +1,8 @@
 /** Public legal settings shared by pages and form submissions. */
-export const LEGAL_DOCUMENT_VERSION = "2026-12-03";
-export const LEGAL_DOCUMENT_DATE = "3 декабря 2026 года";
+export const LEGAL_DOCUMENT_VERSION = "2026-12-07.2";
+export const LEGAL_DOCUMENT_DATE = "7 декабря 2026 года";
+export const COOKIE_POLICY_VERSION = "2026-12-03";
+export const COOKIE_POLICY_DATE = "3 декабря 2026 года";
 export const PERSONAL_DATA_CONSENT_VERSION = LEGAL_DOCUMENT_VERSION;
 export const PERSONAL_DATA_CONSENT_URL = "https://posadmin.ru/personal-data-consent";
 export const LEAD_RETENTION_DAYS = 180;

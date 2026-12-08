@@ -32,41 +32,46 @@ export function SiteFooter() {
 
   return (
     <footer className={styles.footer} data-header-surface="dark">
-      <div className={styles.reveal}>
-      <SectionReveal className={styles.inner} rows>
-        <div className={styles.brand}>
-          <p className={styles.tagline}>Технологии работают.<br />Вы занимаетесь своим делом.</p>
-          <p className={styles.caption}>Автоматизация, сопровождение<br />и развитие ресторанного бизнеса.</p>
+      <SectionReveal className={styles.reveal} sequence rows>
+        <div className={styles.inner}>
+          <div className={styles.brand}>
+            <p className={styles.tagline} data-reveal-item="">Технологии работают.<br />Вы занимаетесь своим делом.</p>
+            <p className={styles.caption} data-reveal-item="">Автоматизация, сопровождение<br />{" "}и развитие ресторанного бизнеса.</p>
+          </div>
+          <nav className={styles.column} aria-label="Разделы внизу страницы">
+            <h2 data-reveal-item=""><span>Разделы сайта</span></h2>
+            <ul>
+              {HOME_NAVIGATION.map((item) => <li key={item.id}><Link href={item.href} data-reveal-item="">{item.label}</Link></li>)}
+            </ul>
+          </nav>
+          <nav className={styles.column} aria-label="Продукты Posadmin">
+            <h2 data-reveal-item=""><span>Наши продукты</span></h2>
+            <ul>
+              {PRODUCT_NAVIGATION.map((product) => (
+                <li key={product.href}>
+                  <Link href={product.href} data-reveal-item="">{product.label}</Link>
+                  <p className={styles.productNote} data-reveal-item="">{product.description}</p>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className={`${styles.column} ${styles.contact}`}>
+            <h2 data-reveal-item=""><span>На связи</span></h2>
+            <a className={styles.phone} href={SITE_CONTACTS.phoneHref} data-reveal-item="">{SITE_CONTACTS.phone}</a>
+            <p className={styles.hours} data-reveal-item="">Менеджер: {SITE_CONTACTS.managerHours.toLowerCase()}</p>
+            <a className={styles.telegram} href={SITE_CONTACTS.telegramUrl} target="_blank" rel="noopener noreferrer" aria-label="Написать менеджеру в Telegram, откроется в новой вкладке" data-button-reveal="">Написать в Telegram<ArrowRight diagonal /></a>
+            <p className={styles.support} data-reveal-item="">Техническая поддержка — 24/7</p>
+          </div>
         </div>
-        <nav className={styles.column} aria-label="Разделы внизу страницы">
-          <h2><span>Разделы сайта</span></h2>
-          <ul>
-            {HOME_NAVIGATION.map((item) => <li key={item.id}><Link href={item.href}>{item.label}</Link></li>)}
-          </ul>
-        </nav>
-        <nav className={styles.column} aria-label="Продукты Posadmin">
-          <h2><span>Наши продукты</span></h2>
-          <ul>
-            {PRODUCT_NAVIGATION.map((product) => <li key={product.href}><Link href={product.href}>{product.label}</Link><p className={styles.productNote}>{product.description}</p></li>)}
-          </ul>
-        </nav>
-        <div className={`${styles.column} ${styles.contact}`}>
-          <h2><span>На связи</span></h2>
-          <a className={styles.phone} href={SITE_CONTACTS.phoneHref}>{SITE_CONTACTS.phone}</a>
-          <p className={styles.hours}>Менеджер: {SITE_CONTACTS.managerHours.toLowerCase()}</p>
-          <a className={styles.telegram} href={SITE_CONTACTS.telegramUrl} target="_blank" rel="noopener noreferrer" aria-label="Написать менеджеру в Telegram, откроется в новой вкладке" data-button-reveal="">Написать в Telegram<ArrowRight diagonal /></a>
-          <p className={styles.support}>Техническая поддержка — 24/7</p>
+        <div className={styles.bottom}>
+          <p data-reveal-item="">© 2026 Posadmin</p>
+          <Link className={styles.locations} href="/contacts" data-reveal-item="">Люберцы <span aria-hidden="true">·</span> Новороссийск</Link>
         </div>
+        <nav className={styles.legal} aria-label="Правовые документы и cookies">
+          {LEGAL_LINKS.map((link) => <Link key={link.href} href={link.href} data-reveal-item="">{link.label}</Link>)}
+          <CookieSettingsButton className={styles.cookieSettings} />
+        </nav>
       </SectionReveal>
-      <div className={styles.bottom}>
-        <p>© 2026 Posadmin</p>
-        <Link className={styles.locations} href="/contacts">Люберцы <span aria-hidden="true">·</span> Новороссийск</Link>
-      </div>
-      <nav className={styles.legal} aria-label="Правовые документы и cookies">
-        {LEGAL_LINKS.map((link) => <Link key={link.href} href={link.href}>{link.label}</Link>)}
-        <CookieSettingsButton className={styles.cookieSettings} />
-      </nav>
-      </div>
       <Link ref={wordmark} className={styles.wordmark} href="/" aria-label="Posadmin — на главную">
         <span className={styles.wordmarkMask}>
           <SiteLogoMark className={styles.wordmarkSvg} grain />

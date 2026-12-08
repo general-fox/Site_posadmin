@@ -5,6 +5,8 @@ const token = process.env.BOT_TOKEN;
 const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID
   ? Number(process.env.ADMIN_CHAT_ID)
   : null;
+const adminTopicSetting = process.env.ADMIN_TOPIC_ID?.trim();
+const ADMIN_TOPIC_ID = adminTopicSetting ? Number(adminTopicSetting) : undefined;
 const EMOJI = {
   request: process.env.EMOJI_REQUEST || "",
   services: process.env.EMOJI_SERVICES || "",
@@ -27,6 +29,14 @@ const EMOJI = {
 
 if (!token) {
   console.error("Укажите BOT_TOKEN в конфигурации запуска бота.");
+  process.exit(1);
+}
+if (adminTopicSetting && (!/^\d+$/.test(adminTopicSetting) || !Number.isSafeInteger(ADMIN_TOPIC_ID) || ADMIN_TOPIC_ID < 1)) {
+  console.error("Укажите в ADMIN_TOPIC_ID числовой ID темы Telegram.");
+  process.exit(1);
+}
+if (ADMIN_TOPIC_ID !== undefined && (!ADMIN_CHAT_ID || !Number.isSafeInteger(ADMIN_CHAT_ID))) {
+  console.error("Для ADMIN_TOPIC_ID также укажите числовой ADMIN_CHAT_ID.");
   process.exit(1);
 }
 
@@ -175,6 +185,7 @@ async function contactReceived(ctx, session, contact) {
     try {
       await ctx.api.sendMessage(ADMIN_CHAT_ID, adminText, {
         parse_mode: "HTML",
+        ...(ADMIN_TOPIC_ID === undefined ? {} : { message_thread_id: ADMIN_TOPIC_ID }),
       });
     } catch (error) {
       logBotError("Не удалось зарегистрировать заявку", error);

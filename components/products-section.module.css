@@ -49,17 +49,14 @@
   0% {
     transform: translate(var(--slide), var(--lift-distance)) scale(.9) rotate(var(--tilt));
     opacity: .1;
-    filter: blur(2px);
   }
   35%, 65% {
     transform: none;
     opacity: 1;
-    filter: none;
   }
   100% {
     transform: translate(var(--slide), calc(-1 * var(--lift-distance))) scale(.9) rotate(calc(-1 * var(--tilt)));
     opacity: .1;
-    filter: blur(2px);
   }
 }
 
@@ -84,7 +81,6 @@
   .productRow:has(:focus-visible) {
     transform: none !important;
     opacity: 1 !important;
-    filter: none !important;
   }
 }
 

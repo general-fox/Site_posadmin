@@ -1,14 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { SITE_CONTACTS } from "@/lib/site-contacts";
-import { CallbackDialog } from "./callback-dialog";
 import { ArrowRight, SectionReveal } from "./marketing-ui";
 import ui from "./marketing.module.css";
 import styles from "./contacts-section.module.css";
 
+const CallbackDialog = lazy(() => import("./callback-dialog").then((module) => ({ default: module.CallbackDialog })));
+
 export function ContactsSection({ flushTop = false }: { flushTop?: boolean }) {
-  const [callbackOpen, setCallbackOpen] = useState(false);
+  // Load on first use, then keep the dialog mounted for its close animation.
+  const [callbackOpen, setCallbackOpen] = useState<boolean | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const descriptionRef = useRef<HTMLParagraphElement>(null);
 
@@ -89,7 +91,7 @@ export function ContactsSection({ flushTop = false }: { flushTop?: boolean }) {
           </div>
         </div>
       </div>
-      <CallbackDialog open={callbackOpen} onClose={() => setCallbackOpen(false)} />
+      {callbackOpen !== null && <Suspense fallback={null}><CallbackDialog open={callbackOpen} onClose={() => setCallbackOpen(false)} /></Suspense>}
     </section>
   );
 }

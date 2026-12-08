@@ -130,7 +130,7 @@ test("lead consent evidence, local-first delivery and bounded retention", async 
       await t.test(`${route.name}: invalid consent/version and honeypots never persist or deliver`, async () => {
         const before = count();
         const outbound = deliveries.length;
-        for (const version of [undefined, null, "2020-01-01", 20261203, {}, "2026-12-03 "]) {
+        for (const version of [undefined, null, "2026-12-03", "2026-12-07", 20261203, {}, `${privacy.PERSONAL_DATA_CONSENT_VERSION} `]) {
           assert.equal((await post(route, { ...route.body, personalDataConsentVersion: version })).status, 400);
         }
         for (const accepted of [undefined, false, "true", 1]) {

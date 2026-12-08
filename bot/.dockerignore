@@ -1,0 +1,7 @@
+# Allow only the files needed to build and run the bot.
+**
+!Dockerfile
+!.dockerignore
+!package.json
+!package-lock.json
+!index.js

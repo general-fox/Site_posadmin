@@ -4,7 +4,7 @@ import { Breadcrumbs, ServicePageFrame } from "./service-page-frame";
 import { CookieSettingsButton } from "./cookie-settings-button";
 import { JsonLd } from "./json-ld";
 import type { LegalDocument } from "@/lib/legal-content";
-import { LEGAL_DOCUMENT_DATE, LEGAL_DOCUMENT_VERSION, LEGAL_LINKS } from "@/lib/privacy-config";
+import { COOKIE_POLICY_DATE, COOKIE_POLICY_VERSION, LEGAL_DOCUMENT_DATE, LEGAL_DOCUMENT_VERSION, LEGAL_LINKS } from "@/lib/privacy-config";
 import { SITE_URL } from "@/lib/seo";
 import styles from "./legal-document-page.module.css";
 
@@ -25,6 +25,7 @@ function readableLinks(text: string): ReactNode {
 }
 
 export function LegalDocumentPage({ document }: { document: LegalDocument }) {
+  const isCookiePolicy = document.slug === "/cookies";
   return <div className={styles.page}>
     <ServicePageFrame page="other">
       <JsonLd data={{ "@context": "https://schema.org", "@type": "WebPage", "@id": `${SITE_URL}${document.slug}#page`, url: `${SITE_URL}${document.slug}`, name: document.title, inLanguage: "ru-RU", isPartOf: { "@id": `${SITE_URL}/#website` }, about: { "@id": `${SITE_URL}/#organization` } }} />
@@ -34,11 +35,11 @@ export function LegalDocumentPage({ document }: { document: LegalDocument }) {
           <p className={styles.eyebrow}>Правовая информация</p>
           <h1>{document.title}</h1>
           <div className={styles.revision}>
-            <p>Дата редакции: {LEGAL_DOCUMENT_DATE}</p>
-            <p>Версия: {LEGAL_DOCUMENT_VERSION}</p>
+            <p>Дата редакции: {isCookiePolicy ? COOKIE_POLICY_DATE : LEGAL_DOCUMENT_DATE}</p>
+            <p>Версия: {isCookiePolicy ? COOKIE_POLICY_VERSION : LEGAL_DOCUMENT_VERSION}</p>
           </div>
           <div className={styles.intro}>{document.intro.map((paragraph, index) => <p key={index}>{readableLinks(paragraph)}</p>)}</div>
-          {document.slug === "/cookies" && <CookieSettingsButton className={styles.settings} />}
+          {isCookiePolicy && <CookieSettingsButton className={styles.settings} />}
         </header>
         <div className={styles.layout}>
           <nav className={styles.contents} aria-label="Содержание документа">

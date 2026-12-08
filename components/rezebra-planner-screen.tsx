@@ -14,6 +14,8 @@ type PlanTable = {
 
 const planWidth = 600;
 const planHeight = 250;
+// Half the height of a lining digit above its alphabetic baseline.
+const digitBaselineOffset = ".36em";
 const demoTarget = { number: 17, x: 490, y: 54, booking: { guest: "Илья Миронов", time: "20:20", guests: "4 гостя" } };
 const tables: readonly PlanTable[] = [
   { number: 15, x: 110, y: 54 },
@@ -57,8 +59,8 @@ function Table({ table, selected, pressSequence, manualPress, panelId, onSelect 
         </g>
         <rect {...shape} y={shape.y + 4} className={styles.tableDepth} />
         <rect {...shape} className={styles.tableSurface} />
-        <text className={styles.tableNumber} y={booking ? -10 : 1}>{number}</text>
-        {booking && <text className={styles.tableTime} y="14">{booking.time}</text>}
+        <text className={styles.tableNumber} y={booking ? -11 : 0} dy={digitBaselineOffset}>{number}</text>
+        {booking && <text className={styles.tableTime} y="12" dy={digitBaselineOffset}>{booking.time}</text>}
       </g>
       {manualPress && <g transform="translate(8 5)" pointerEvents="none" aria-hidden="true">
         <circle className={styles.tapWave} r="12" />
@@ -155,7 +157,7 @@ export function ReZebraPlannerScreen({ phase }: { phase: PreviewPhase }) {
           aria-labelledby={titleId} aria-describedby={descriptionId} xmlns="http://www.w3.org/2000/svg">
           <title id={titleId}>План зала Rezebra</title>
           <desc id={descriptionId}>Выберите стол 16 или 17, чтобы посмотреть время брони и количество гостей.</desc>
-          <g textAnchor="middle" dominantBaseline="central">
+          <g textAnchor="middle">
             {tables.map((item) => <Table key={item.number} table={item} selected={open && number === item.number}
               pressSequence={tap?.number === item.number ? tap.sequence : demoPressing && item.number === demoTarget.number ? 0 : undefined}
               manualPress={tap?.number === item.number} panelId={panelId} onSelect={pressTable} />)}

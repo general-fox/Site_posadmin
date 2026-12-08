@@ -1,10 +1,8 @@
 "use client";
 
 import { AnimatedDetails } from "./animated-details";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { CallbackDialog } from "./callback-dialog";
+import { lazy, Suspense, useRef, useState, type ReactNode, type RefObject } from "react";
 import { BaseBadge } from "./base-badge";
-import { OnsiteLocationDialog } from "./onsite-location-dialog";
 import { MobileCalculationBar } from "./mobile-calculation-bar";
 import { UiIcon } from "./ui-icon";
 import { WorkplaceCount } from "./workplace-count";
@@ -20,6 +18,9 @@ import { PRICING_VALIDITY_YEAR } from "@/lib/pricing-config";
 import { MIN_ONLINE_WORKPLACES, ONLINE_WORKPLACE_LIMIT_NOTE } from "@/lib/workplace-count";
 import ui from "./marketing.module.css";
 import styles from "./support-pricing.module.css";
+
+const CallbackDialog = lazy(() => import("./callback-dialog").then((module) => ({ default: module.CallbackDialog })));
+const OnsiteLocationDialog = lazy(() => import("./onsite-location-dialog").then((module) => ({ default: module.OnsiteLocationDialog })));
 
 type PdfStatus = "idle" | "loading" | "success" | "error" | "changed" | "demo";
 const money = (value: number) => new Intl.NumberFormat("ru-RU").format(value);
@@ -156,7 +157,8 @@ export function SupportPricingSection() {
   const [onsiteDialogOpen, setOnsiteDialogOpen] = useState(false);
   const [itIncluded, setItIncluded] = useState(false);
   const [status, setStatus] = useState<PdfStatus>("idle");
-  const [callbackOpen, setCallbackOpen] = useState(false);
+  // Load on first use, then keep the dialog mounted for its close animation.
+  const [callbackOpen, setCallbackOpen] = useState<boolean | null>(null);
   const location = onsiteSelection?.location;
   const onsiteByRequest = location === "other";
   const onsiteCity = onsiteByRequest ? onsiteSelection?.otherCity : ONSITE_SUPPORT_LOCATIONS.find(({ id }) => id === location)?.name;
@@ -305,8 +307,8 @@ export function SupportPricingSection() {
         </div>
       </div>
     </div>
-    <MobileCalculationBar configurationRef={configurationRef} summaryRef={summaryRevealRef} summaryId={summaryId} productName="Сопровождение" total={total} hasSelection dialogOpen={callbackOpen || onsiteDialogOpen} />
-    {onsiteDialogOpen && <OnsiteLocationDialog selection={onsiteSelection} onConfirm={confirmOnsiteLocation} onClose={() => setOnsiteDialogOpen(false)} />}
-    <CallbackDialog open={callbackOpen} onClose={() => setCallbackOpen(false)} calculation={calculation} />
+    <MobileCalculationBar configurationRef={configurationRef} summaryRef={summaryRevealRef} summaryId={summaryId} productName="Сопровождение" total={total} hasSelection dialogOpen={callbackOpen === true || onsiteDialogOpen} />
+    {onsiteDialogOpen && <Suspense fallback={null}><OnsiteLocationDialog selection={onsiteSelection} onConfirm={confirmOnsiteLocation} onClose={() => setOnsiteDialogOpen(false)} /></Suspense>}
+    {callbackOpen !== null && <Suspense fallback={null}><CallbackDialog open={callbackOpen} onClose={() => setCallbackOpen(false)} calculation={calculation} /></Suspense>}
   </section>;
 }

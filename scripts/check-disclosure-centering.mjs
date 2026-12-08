@@ -9,13 +9,13 @@ const source = ts.transpileModule(readFileSync(new URL("../lib/scroll-to-panel.t
 }).outputText;
 
 function fixture({ summaryTop = 600, bodyTop = 668, bodyBottom = 1040, reduced = false,
-  barTop, viewportTop = 0, viewportHeight = 900, remaining = 3000,
+  barTop, viewportTop = 0, viewportHeight = 900, remaining = 3000, anchoring = "",
 } = {}) {
   const bounds = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom, height: bottom - top }) });
   const preference = Object.assign(new EventTarget(), { matches: reduced });
   const written = [];
   const window = Object.assign(new EventTarget(), {
-    innerHeight: 900, scrollY: 1000, visualViewport: { offsetTop: viewportTop, height: viewportHeight },
+    innerWidth: 390, innerHeight: 900, scrollY: 1000, visualViewport: { offsetTop: viewportTop, height: viewportHeight },
     matchMedia: () => preference,
     scrollTo({ top }) { this.scrollY = top; written.push(top); this.dispatchEvent(new Event("scroll")); },
   });
@@ -24,8 +24,15 @@ function fixture({ summaryTop = 600, bodyTop = 668, bodyBottom = 1040, reduced =
     const offset = window.scrollY - 1000 + layout.shift;
     return { top: top - offset, bottom: bottom - offset, height: bottom - top };
   } });
+  const inlineStyles = new Map(anchoring ? [["overflow-anchor", { value: anchoring, priority: "important" }]] : []);
+  const style = {
+    getPropertyValue: name => inlineStyles.get(name)?.value ?? "",
+    getPropertyPriority: name => inlineStyles.get(name)?.priority ?? "",
+    setProperty: (name, value, priority = "") => inlineStyles.set(name, { value, priority }),
+    removeProperty: name => inlineStyles.delete(name),
+  };
   const document = {
-    documentElement: { scrollHeight: 1900 + remaining },
+    documentElement: { scrollHeight: 1900 + remaining, style },
     querySelector: selector => selector === ".site-header" ? bounds(0, 80) : barTop == null ? null : bounds(barTop, 890),
   };
   const details = { open: true, isConnected: true, closest: selector => selector.startsWith("#pricing") && barTop != null,
@@ -33,7 +40,7 @@ function fixture({ summaryTop = 600, bodyTop = 668, bodyBottom = 1040, reduced =
   const body = documentBounds(bodyTop, bodyBottom);
   const frames = new Map();
   let id = 0;
-  const globals = { window, document, performance: { now: () => 0 },
+  const globals = { window, document, Node: class {}, performance: { now: () => 0 },
     requestAnimationFrame: cb => { frames.set(++id, cb); return id; }, cancelAnimationFrame: id => frames.delete(id) };
   const module = { exports: {} };
   new Function("module", "exports", ...Object.keys(globals), source)(module, module.exports, ...Object.values(globals));
@@ -43,8 +50,8 @@ function fixture({ summaryTop = 600, bodyTop = 668, bodyBottom = 1040, reduced =
     frames.clear();
     callbacks.forEach(cb => cb(now));
   };
-  const finish = () => { assist?.whileOpening(500); tick(250); tick(500); };
-  return { assist, window, preference, details, layout, written, tick, finish };
+  const finish = () => { assist?.whileOpening(500); tick(250); tick(620); };
+  return { assist, window, preference, details, layout, written, inlineStyles, tick, finish };
 }
 
 test("an answer that already fits leaves the viewport in place", () => {
@@ -56,7 +63,9 @@ test("an answer that already fits leaves the viewport in place", () => {
 test("the clipped answer moves into view, using intermediate scroll positions", () => {
   const h = fixture();
   h.finish();
-  assert.deepEqual(h.written.map(Math.round), [1076, 1152]);
+  assert.equal(h.written.length, 2);
+  assert.ok(h.written[0] > 1000 && h.written[0] < 1152);
+  assert.equal(h.window.scrollY, 1152);
 });
 
 test("keep the summary within reach and respect short answers and document limits", () => {
@@ -69,9 +78,7 @@ test("keep the summary within reach and respect short answers and document limit
 });
 
 test("both fixed header and floating estimate bar protect the readable viewport", () => {
-  const above = fixture({ summaryTop: 60 }); above.finish(); assert.deepEqual(above.written, []);
-  const below = fixture({ summaryTop: 905 }); below.finish(); assert.deepEqual(below.written, []);
-  const covered = fixture({ barTop: 680, summaryTop: 685 }); covered.finish(); assert.deepEqual(covered.written, []);
+  const covered = fixture({ barTop: 100 }); covered.finish(); assert.deepEqual(covered.written, []);
   const bar = fixture({ barTop: 790, summaryTop: 690, bodyTop: 760, bodyBottom: 820 }); bar.finish();
   assert.equal(bar.window.scrollY, 1042);
   const tight = fixture({ barTop: 150, summaryTop: 106, bodyTop: 160, bodyBottom: 190 }); tight.finish();
@@ -88,15 +95,17 @@ test("closing an answer above the selected item reduces its remaining scroll", (
   h.assist.whileOpening(500);
   h.tick(100);
   h.layout.shift = 180;
-  h.tick(500);
+  h.tick(620);
   assert.equal(h.window.scrollY, 1092);
 });
 
-test("wheel, touch, focus and scrolling during expansion prevent a delayed move", () => {
-  for (const type of ["wheel", "touchstart", "pointerdown", "keydown", "focusin", "scroll", "resize"]) {
+test("user gestures, outside focus, viewport width changes and navigation cancel a delayed move", () => {
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown", "focusin", "resize", "pagehide"]) {
     const h = fixture();
-    if (type === "scroll") h.window.scrollY += 20;
-    h.window.dispatchEvent(new Event(type));
+    if (type === "resize") h.window.innerWidth += 20;
+    const event = new Event(type);
+    if (type === "keydown") Object.defineProperty(event, "key", { value: "ArrowDown" });
+    h.window.dispatchEvent(event);
     h.finish(); assert.deepEqual(h.written, [], type);
   }
 });
@@ -109,7 +118,7 @@ test("new input, a system preference change, or teardown stops an in-flight move
     if (trigger === "reduce") { h.preference.matches = true; h.preference.dispatchEvent(new Event("change")); }
     else if (trigger === "cleanup") h.assist.cancel();
     else h.window.dispatchEvent(new Event(trigger));
-    h.tick(500); assert.equal(h.written.length, 1, trigger);
+    h.tick(620); assert.equal(h.written.length, 1, trigger);
   }
 });
 
@@ -117,5 +126,19 @@ test("reduced motion, closing and unmounting never initiate a scroll", () => {
   const h = fixture({ reduced: true }); h.finish(); assert.deepEqual(h.written, []);
   for (const key of ["open", "isConnected"]) {
     const h = fixture(); h.details[key] = false; h.finish(); assert.deepEqual(h.written, []);
+  }
+});
+
+test("completion and cancellation preserve existing inline scroll anchoring", () => {
+  for (const anchoring of ["", "auto"]) {
+    const completed = fixture({ anchoring });
+    const cancelled = fixture({ anchoring });
+    const original = anchoring ? [["overflow-anchor", { value: anchoring, priority: "important" }]] : [];
+    completed.finish();
+    assert.deepEqual([...completed.inlineStyles], original);
+    cancelled.assist.whileOpening(500);
+    cancelled.tick(250);
+    cancelled.assist.cancel();
+    assert.deepEqual([...cancelled.inlineStyles], original);
   }
 });

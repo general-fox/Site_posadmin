@@ -64,13 +64,17 @@ const { MAX_ONLINE_WORKPLACES } = load("lib/workplace-count.ts");
 const { getProjectCalculation } = load("lib/project-calculation.ts");
 const { getCallbackSlots, getMoscowDateTime, getNextCallbackSlot, validateCallbackSchedule } = load("lib/callback-schedule.ts");
 const { POST } = load("app/api/callback/route.ts");
+const { POST: postProjectRequest } = load("app/api/project-request/route.ts");
 const { getTelegramLeadConfig } = load("lib/telegram-leads.ts");
 const selection = { product: "r_keeper", workplaceCount: 3, selectedAdditionalModules: ["onsite-hardware-support"], location: "moscow" };
 const validRequest = { phone: "+7 (999) 123-45-67", contactSoon: true, personalDataConsent: true, personalDataConsentVersion: load("lib/privacy-config.ts").PERSONAL_DATA_CONSENT_VERSION, website: "" };
+const validProject = { projectStage: "new", contactMethod: "email", contact: "offline@example.test", personalDataConsent: true, personalDataConsentVersion: validRequest.personalDataConsentVersion };
 let requestNumber = 0;
-const post = (body) => POST(new Request("http://localhost/api/callback", {
+const request = (path, body) => new Request(`http://localhost${path}`, {
   method: "POST", headers: { "content-type": "application/json", "x-real-ip": `test-${++requestNumber}` }, body: JSON.stringify(body),
-}));
+});
+const post = (body) => POST(request("/api/callback", body));
+const postProject = (body) => postProjectRequest(request("/api/project-request", body));
 
 test("stale price revisions require review before any delivery", async () => {
   pricingRevision = 2;
@@ -321,8 +325,41 @@ test("legacy routing clearly labels both specialists without adding a topic", as
   assert.equal(credentialReadAttempts, readsBefore);
 });
 
+test("the shared admin topic routes both callback directions, project leads and the automation questionnaire", async () => {
+  telegramEnv = { ...defaultTelegramEnv, TELEGRAM_ADMIN_TOPIC_ID: "303", ADMIN_CHAT_ID: "other-chat", ADMIN_TOPIC_ID: "404" };
+  try {
+    const requests = [
+      () => post(validRequest),
+      () => post({ ...validRequest, specialist: "technical" }),
+      () => postProject(validProject),
+      () => postProject({ ...validProject, projectSelection: { conceptId: "cafe", registers: 1, selectedWorkIds: [] } }),
+    ];
+    for (const submit of requests) {
+      const before = deliveries.length;
+      assert.equal((await submit()).status, 200);
+      assert.equal(deliveries.length, before + 1);
+      assert.equal(deliveries.at(-1).chat_id, "offline-test-chat");
+      assert.equal(deliveries.at(-1).message_thread_id, 303);
+    }
+  } finally { telegramEnv = { ...defaultTelegramEnv }; }
+});
+
+test("an invalid or unpaired admin topic fails closed for site lead endpoints", async () => {
+  const before = deliveries.length;
+  try {
+    for (const topic of ["0", "-1", "1.5", "1e3", "9007199254740992", "https://t.me/c/100/303"]) {
+      telegramEnv = { ...defaultTelegramEnv, TELEGRAM_ADMIN_TOPIC_ID: topic };
+      assert.equal((await post(validRequest)).status, 503);
+      assert.equal((await postProject(validProject)).status, 503);
+    }
+    telegramEnv = { TELEGRAM_BOT_TOKEN: "offline-test-token", TELEGRAM_ADMIN_TOPIC_ID: "303", ADMIN_CHAT_ID: "other-chat" };
+    assert.equal((await post(validRequest)).status, 503);
+    assert.equal(deliveries.length, before);
+  } finally { telegramEnv = { ...defaultTelegramEnv }; }
+});
+
 test("service-chat callbacks select only their own topic and leave project config unchanged", async () => {
-  telegramEnv = { ...defaultTelegramEnv, TELEGRAM_SERVICE_CHAT_ID: "-100000000001", TELEGRAM_MANAGER_TOPIC_ID: "101", TELEGRAM_RKEEPER_TOPIC_ID: "202" };
+  telegramEnv = { ...defaultTelegramEnv, TELEGRAM_ADMIN_TOPIC_ID: "303", TELEGRAM_SERVICE_CHAT_ID: "-100000000001", TELEGRAM_MANAGER_TOPIC_ID: "101", TELEGRAM_RKEEPER_TOPIC_ID: "202" };
   const readsBefore = credentialReadAttempts;
   try {
     for (const [specialist, expectedThread] of [[undefined, 101], ["manager", 101], ["technical", 202]]) {
@@ -330,7 +367,7 @@ test("service-chat callbacks select only their own topic and leave project confi
       assert.equal(deliveries.at(-1).chat_id, "-100000000001");
       assert.equal(deliveries.at(-1).message_thread_id, expectedThread);
     }
-    assert.deepEqual(getTelegramLeadConfig(), { token: "offline-test-token", chatId: "offline-test-chat" });
+    assert.deepEqual(getTelegramLeadConfig(), { token: "offline-test-token", chatId: "offline-test-chat", messageThreadId: 303 });
     assert.equal(credentialReadAttempts, readsBefore);
     delete telegramEnv.TELEGRAM_RKEEPER_TOPIC_ID;
     assert.equal((await post({ ...validRequest, specialist: "manager" })).status, 200);
@@ -348,12 +385,12 @@ test("invalid specialist values fail without sending or falling back to manager"
   assert.equal(deliveries.length, before);
 });
 
-test("missing or invalid selected topics fail closed even with another topic and legacy chat", async () => {
+test("missing or invalid service topics fail closed even with a shared admin topic", async () => {
   const before = deliveries.length;
   try {
     for (const specialist of ["manager", "technical"]) {
       for (const invalidTopic of [undefined, "", " ", "0", "-1", "1.5", "abc", "1e3", "Infinity", "9007199254740992"]) {
-        telegramEnv = { ...defaultTelegramEnv, TELEGRAM_SERVICE_CHAT_ID: "-100000000001", TELEGRAM_MANAGER_TOPIC_ID: "101", TELEGRAM_RKEEPER_TOPIC_ID: "202" };
+        telegramEnv = { ...defaultTelegramEnv, TELEGRAM_ADMIN_TOPIC_ID: "303", TELEGRAM_SERVICE_CHAT_ID: "-100000000001", TELEGRAM_MANAGER_TOPIC_ID: "101", TELEGRAM_RKEEPER_TOPIC_ID: "202" };
         telegramEnv[specialist === "manager" ? "TELEGRAM_MANAGER_TOPIC_ID" : "TELEGRAM_RKEEPER_TOPIC_ID"] = invalidTopic;
         assert.equal((await post({ ...validRequest, specialist })).status, 503);
       }
@@ -364,15 +401,25 @@ test("missing or invalid selected topics fail closed even with another topic and
   } finally { telegramEnv = { ...defaultTelegramEnv }; }
 });
 
-test("legacy env aliases and an in-memory bot-env fixture preserve compatibility", async () => {
+test("admin topics fall back only with the chat from the same configuration source", async () => {
   try {
-    telegramEnv = { BOT_TOKEN: "alias-token", ADMIN_CHAT_ID: "alias-chat", TELEGRAM_SERVICE_CHAT_ID: "" };
+    credentialFixture = "# Offline fixture only\nBOT_TOKEN='fixture-token'\nADMIN_CHAT_ID=fixture-chat\nADMIN_TOPIC_ID='505'\n";
+    telegramEnv = { ...defaultTelegramEnv, TELEGRAM_ADMIN_TOPIC_ID: " ", ADMIN_CHAT_ID: "alias-chat", ADMIN_TOPIC_ID: "404" };
+    assert.equal((await post(validRequest)).status, 200);
+    assert.equal(deliveries.at(-1).chat_id, "offline-test-chat");
+    assert.equal(Object.hasOwn(deliveries.at(-1), "message_thread_id"), false);
+    telegramEnv = { ADMIN_CHAT_ID: "alias-chat", ADMIN_TOPIC_ID: "404" };
     assert.equal((await post({ ...validRequest, specialist: "technical" })).status, 200);
     assert.equal(deliveries.at(-1).chat_id, "alias-chat");
+    assert.equal(deliveries.at(-1).message_thread_id, 404);
+    delete telegramEnv.ADMIN_TOPIC_ID;
+    assert.equal((await post(validRequest)).status, 200);
+    assert.equal(deliveries.at(-1).chat_id, "alias-chat");
+    assert.equal(Object.hasOwn(deliveries.at(-1), "message_thread_id"), false);
     telegramEnv = {};
-    credentialFixture = "# Offline fixture only\nBOT_TOKEN='fixture-token'\nADMIN_CHAT_ID=fixture-chat\n";
     assert.equal((await post(validRequest)).status, 200);
     assert.equal(deliveries.at(-1).chat_id, "fixture-chat");
+    assert.equal(deliveries.at(-1).message_thread_id, 505);
     telegramEnv = { TELEGRAM_SERVICE_CHAT_ID: "-100000000001", TELEGRAM_RKEEPER_TOPIC_ID: "202" };
     assert.equal((await post({ ...validRequest, specialist: "technical" })).status, 200);
     assert.equal(deliveries.at(-1).chat_id, "-100000000001");

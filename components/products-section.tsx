@@ -1,7 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { CallbackDialog } from "@/components/callback-dialog";
+import { lazy, Suspense, useRef, useState } from "react";
 import { SITE_PRODUCTS } from "@/lib/site-navigation";
 import { FlexBonusPreview } from "./flexbonus-preview";
 import { FoxControlTelegram } from "./fox-control-telegram";
@@ -13,6 +12,8 @@ import { UiIcon } from "./ui-icon";
 import { useProductShowcase } from "./use-product-showcase";
 import ui from "./marketing.module.css";
 import styles from "./products-section.module.css";
+
+const CallbackDialog = lazy(() => import("./callback-dialog").then((module) => ({ default: module.CallbackDialog })));
 
 const rezebraDemo = {
   href: "https://rezebra.rk7.online/",
@@ -134,7 +135,8 @@ function ProductCard({ product, onConnect }: {
 }
 
 export function ProductsSection() {
-  const [callbackOpen, setCallbackOpen] = useState(false);
+  // Load on first use, then keep the dialog mounted for its close animation.
+  const [callbackOpen, setCallbackOpen] = useState<boolean | null>(null);
   const gallery = useProductShowcase();
 
   return (
@@ -152,7 +154,7 @@ export function ProductsSection() {
           {products.map(product => <ProductCard key={product.id} product={product} onConnect={() => setCallbackOpen(true)} />)}
         </div>
       </div>
-      <CallbackDialog open={callbackOpen} onClose={() => setCallbackOpen(false)} />
+      {callbackOpen !== null && <Suspense fallback={null}><CallbackDialog open={callbackOpen} onClose={() => setCallbackOpen(false)} /></Suspense>}
     </section>
   );
 }

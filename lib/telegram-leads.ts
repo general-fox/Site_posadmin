@@ -24,18 +24,36 @@ function parseLocalBotEnv(path: string): Record<string, string> {
   }
 }
 
-/** Legacy destination for project requests and callbacks before topic setup. */
+function parseMessageThreadId(topic: string): number | null {
+  const messageThreadId = Number(topic);
+  return /^[1-9]\d*$/.test(topic) && Number.isSafeInteger(messageThreadId) ? messageThreadId : null;
+}
+
+/** Project requests and callbacks that share the standard admin destination. */
 export function getTelegramLeadConfig() {
   let token = process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN;
-  let chatId = process.env.TELEGRAM_ADMIN_CHAT_ID || process.env.ADMIN_CHAT_ID;
+  let chatId = process.env.TELEGRAM_ADMIN_CHAT_ID?.trim();
+  let topic = process.env.TELEGRAM_ADMIN_TOPIC_ID?.trim();
+
+  if (!chatId) {
+    if (topic) return null;
+    chatId = process.env.ADMIN_CHAT_ID?.trim();
+    topic = process.env.ADMIN_TOPIC_ID?.trim();
+  }
+  if (!chatId && topic) return null;
 
   if (!token || !chatId) {
     const localBotEnv = parseLocalBotEnv(join(process.cwd(), "bot", ".env"));
     token ||= localBotEnv.BOT_TOKEN;
-    chatId ||= localBotEnv.ADMIN_CHAT_ID;
+    if (!chatId) {
+      chatId = localBotEnv.ADMIN_CHAT_ID?.trim();
+      topic = localBotEnv.ADMIN_TOPIC_ID?.trim();
+    }
   }
 
-  return { token, chatId };
+  if (!topic) return { token, chatId };
+  const messageThreadId = parseMessageThreadId(topic);
+  return chatId && messageThreadId !== null ? { token, chatId, messageThreadId } : null;
 }
 
 /** Never send a callback to a different destination if its topic is misconfigured. */
@@ -47,11 +65,8 @@ export function getTelegramCallbackConfig(specialist: CallbackSpecialist) {
   const topicSetting = specialist === "technical"
     ? process.env.TELEGRAM_RKEEPER_TOPIC_ID
     : process.env.TELEGRAM_MANAGER_TOPIC_ID;
-  const topic = topicSetting?.trim() ?? "";
-  const messageThreadId = Number(topic);
-  if (!chatId || !/^[1-9]\d*$/.test(topic) || !Number.isSafeInteger(messageThreadId)) {
-    return null;
-  }
+  const messageThreadId = parseMessageThreadId(topicSetting?.trim() ?? "");
+  if (!chatId || messageThreadId === null) return null;
 
   let token = process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN;
   if (!token) {

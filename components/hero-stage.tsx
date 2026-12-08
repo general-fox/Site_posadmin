@@ -5,7 +5,7 @@ import type { RefObject } from "react";
 import { SITE_PRODUCTS } from "@/lib/site-navigation";
 import { HeroActions } from "./hero-actions";
 import { HeroProductPreview } from "./hero-product-previews";
-import { RevealWords, useScrollReveal } from "./marketing-ui";
+import { useScrollReveal } from "./marketing-ui";
 import { UiIcon } from "./ui-icon";
 import styles from "./hero-stage.module.css";
 import entry from "./hero-entrance.module.css";
@@ -29,7 +29,7 @@ function HeroProduct({ product, after }: {
     <div className={styles.area}>
       <div className={styles.areaCopy}>
         <span className={styles.areaCategory}>{category}</span>
-        <h3>{name}</h3>
+        <h2>{name}</h2>
         <span className={styles.productArrow}><UiIcon name="arrow-up-right" size={16} /></span>
         <p className={styles.description}>{description}</p>
       </div>
@@ -53,19 +53,16 @@ function HeroProducts({ after }: { after: RefObject<HTMLElement | null> }) {
 }
 
 export function HeroStage() {
-  const headingRef = useScrollReveal<HTMLHeadingElement>({ delay: 0.12, animateOnMount: true });
-  const actionsRef = useScrollReveal<HTMLDivElement>({ motion: "lift", blur: false, after: headingRef, animateOnMount: true });
-  const atmosphereRef = useScrollReveal<HTMLDivElement>({ motion: "lift", blur: false, animateOnMount: true });
-  const systemsRef = useScrollReveal<HTMLUListElement>({ motion: "lift", sequence: true, blur: false, after: actionsRef, animateOnMount: true });
+  const systemsRef = useScrollReveal<HTMLUListElement>({ motion: "lift", sequence: true, blur: false, animateOnMount: true });
   const dealerRef = useScrollReveal<HTMLAnchorElement>({ motion: "lift", blur: false, after: systemsRef, animateOnMount: true });
 
   return <div className={`${styles.hero} ${entry.sequence}`}>
     <div className={styles.copy}>
-      <h1 className={styles.title} ref={headingRef} data-scroll-reveal="" data-reveal-on-load=""><RevealWords>Автоматизация и <span className={styles.unbroken}>IT-сопровождение</span> HoReCa</RevealWords></h1>
-      <div ref={actionsRef} data-scroll-reveal="" data-reveal-on-load="" data-button-group=""><HeroActions /></div>
+      <h1 className={styles.title}>Автоматизация и <span className={styles.unbroken}>IT-сопровождение</span> HoReCa</h1>
+      <HeroActions />
     </div>
     <div className={styles.presentation}>
-      <div ref={atmosphereRef} className={styles.atmosphere} aria-hidden="true" data-scroll-reveal="" data-reveal-on-load="" />
+      <div className={styles.atmosphere} aria-hidden="true" />
       <div className={styles.copy}>
         <ul className={styles.systems} ref={systemsRef} role="list" aria-label="Направления работы" data-scroll-reveal="" data-reveal-on-load="">
           {systems.map((name) => <li key={name} data-reveal-item="">{name}</li>)}
