@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCalculationSummary } from "@/lib/calculation-request";
 import { getProjectCalculation } from "@/lib/project-calculation";
@@ -182,10 +181,9 @@ export async function POST(request: Request) {
     }
   }
 
-  const requestId = `WEB-${Date.now().toString(36).toUpperCase()}-${randomInt(10, 100)}`;
+  let requestId: string;
   try {
-    storeAcceptedLead({
-      requestId,
+    requestId = storeAcceptedLead({
       source: "callback",
       payload: {
         phone, specialist,

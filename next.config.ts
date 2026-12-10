@@ -10,6 +10,8 @@ const previewDistDir = process.env.POSADMIN_PREVIEW_DIST_DIR ||
 
 const nextConfig = (phase: string): NextConfig => ({
   distDir: phase === PHASE_DEVELOPMENT_SERVER ? previewDistDir : ".next-build",
+  // Keep the title, canonical URL and favicon in the HTML head for every crawler.
+  htmlLimitedBots: /.*/,
   ...(process.env.POSADMIN_DOCKER_BUILD === "1"
     ? { output: "standalone", outputFileTracingRoot: process.cwd() }
     : {}),

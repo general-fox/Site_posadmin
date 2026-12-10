@@ -67,7 +67,7 @@ export function HeroStage() {
         <ul className={styles.systems} ref={systemsRef} role="list" aria-label="Направления работы" data-scroll-reveal="" data-reveal-on-load="">
           {systems.map((name) => <li key={name} data-reveal-item="">{name}</li>)}
         </ul>
-        <a className={styles.dealer} ref={dealerRef} href="https://rkeeper.ru/dealers/" target="_blank" rel="noopener noreferrer" data-scroll-reveal="" data-reveal-on-load="">
+        <a className={styles.dealer} ref={dealerRef} href="https://rkeeper.ru/" target="_blank" rel="noopener noreferrer" data-scroll-reveal="" data-reveal-on-load="">
           Официальный дилер r_keeper <UiIcon name="arrow-up-right" size={14} className={styles.dealerArrow} />
           <span className="sr-only">, откроется в новой вкладке</span>
         </a>

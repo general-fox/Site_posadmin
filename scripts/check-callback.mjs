@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url);
 const deliveries = [];
 const cache = new Map();
 const diagnosticLogs = [];
+const storedRequestId = "WEB-08.12.2026-01";
 const defaultTelegramEnv = { TELEGRAM_BOT_TOKEN: "offline-test-token", TELEGRAM_ADMIN_CHAT_ID: "offline-test-chat" };
 let telegramEnv = { ...defaultTelegramEnv };
 let credentialFixture;
@@ -29,7 +30,7 @@ function load(relativePath) {
   }).outputText;
   const resolve = (id) => {
     // Persistence is covered against a real temporary SQLite DB by check-lead-records.mjs.
-    if (id === "@/lib/lead-records") return { storeAcceptedLead() {}, markLeadDelivery() {} };
+    if (id === "@/lib/lead-records") return { storeAcceptedLead: () => storedRequestId, markLeadDelivery() {} };
     if (id === "@/lib/pricing-store") return { getPricingSnapshot: () => ({ config: load("lib/pricing-config.ts").DEFAULT_PRICING, revision: pricingRevision, updatedAt: null }) };
     if (id.startsWith("@/")) return load(`${id.slice(2)}.ts`);
     if (id.startsWith(".") && id.endsWith(".json")) return require(path.resolve(path.dirname(filename), id));
@@ -291,7 +292,9 @@ test("Moscow scheduling crosses UTC dates and skips weekends and elapsed slots",
 test("callback route attaches recalculated context and accepts generic callbacks", async () => {
   const response = await post({ ...validRequest, calculation: { ...selection, monthlyTotal: 1 } });
   assert.equal(response.status, 200);
+  assert.equal((await response.json()).requestId, storedRequestId);
   const message = deliveries.at(-1).text;
+  assert.ok(message.includes(storedRequestId));
   assert.match(message, /Москва/);
   assert.match(message, /Рабочих мест:<\/b> 3/);
   assert.match(message, /11\s500 ₽\/мес\./);

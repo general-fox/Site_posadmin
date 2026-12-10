@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { getAdminDatabase } from "./admin-db";
+import { getAdminDatabase, withAdminTransaction } from "./admin-db";
 import {
   LEAD_RETENTION_DAYS,
   PERSONAL_DATA_CONSENT_URL,
@@ -14,6 +14,12 @@ export type LeadDeliveryFailure = "telegram_configuration_missing" | "telegram_d
 
 const initialized = new WeakSet<DatabaseSync>();
 const DAY_MS = 24 * 60 * 60 * 1000;
+const moscowDay = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
 /** No contacts, request bodies, headers or database errors are written to console. */
 function prepareLeadDatabase(now: number) {
@@ -39,6 +45,10 @@ function prepareLeadDatabase(now: number) {
         delivered_at INTEGER
       );
       CREATE INDEX IF NOT EXISTS lead_records_expiry ON lead_records(expires_at);
+      CREATE TABLE IF NOT EXISTS web_lead_daily_counters (
+        moscow_day TEXT PRIMARY KEY NOT NULL,
+        last_number INTEGER NOT NULL CHECK (last_number > 0)
+      );
     `);
     initialized.add(db);
   }
@@ -56,31 +66,40 @@ export function purgeExpiredLeadRecords(): number {
 
 /** Called only after validation, before any external delivery is attempted. */
 export function storeAcceptedLead(input: {
-  requestId: string;
   source: LeadSource;
   payload: Record<string, unknown>;
-}): void {
-  if (!/^(?:WEB|PRJ)-[A-Z0-9]+-[A-Z0-9]+$/.test(input.requestId)) throw new Error("Invalid lead identifier.");
+}): string {
   if (!PERSONAL_DATA_CONSENT_SNAPSHOT.trim() || !Number.isInteger(LEAD_RETENTION_DAYS) || LEAD_RETENTION_DAYS <= 0) {
     throw new Error("Lead privacy configuration is missing.");
   }
   const payload = JSON.stringify(input.payload);
   if (!payload || Buffer.byteLength(payload, "utf8") > 32 * 1024) throw new Error("Invalid normalized lead.");
   const now = Date.now();
-  const { db } = prepareLeadDatabase(now);
+  prepareLeadDatabase(now);
+  const date = moscowDay.format(now);
   const documentHash = createHash("sha256").update(PERSONAL_DATA_CONSENT_SNAPSHOT, "utf8").digest("hex");
-  // A plain INSERT is intentional: an existing request ID must never have its
-  // accepted document or payload overwritten by a repeated call.
-  db.prepare(`INSERT INTO lead_records (
-    request_id, source, received_at, expires_at, payload_json,
-    consent_accepted, consent_accepted_at, consent_version, consent_document_url,
-    consent_document_sha256, consent_document_snapshot,
-    delivery_status, delivery_updated_at, delivery_error_code, delivered_at
-  ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)`).run(
-    input.requestId, input.source, now, now + LEAD_RETENTION_DAYS * DAY_MS, payload,
-    now, PERSONAL_DATA_CONSENT_VERSION, PERSONAL_DATA_CONSENT_URL,
-    documentHash, PERSONAL_DATA_CONSENT_SNAPSHOT, now,
-  );
+  // Allocate the number and save the lead in one transaction.
+  return withAdminTransaction((db) => {
+    const counter = db.prepare(`
+      INSERT INTO web_lead_daily_counters (moscow_day, last_number) VALUES (?, 1)
+      ON CONFLICT(moscow_day) DO UPDATE SET last_number = last_number + 1
+      RETURNING last_number
+    `).get(date);
+    if (typeof counter?.last_number !== "number") throw new Error("Lead number was not allocated.");
+    const requestId = `WEB-${date}-${String(counter.last_number).padStart(2, "0")}`;
+
+    db.prepare(`INSERT INTO lead_records (
+      request_id, source, received_at, expires_at, payload_json,
+      consent_accepted, consent_accepted_at, consent_version, consent_document_url,
+      consent_document_sha256, consent_document_snapshot,
+      delivery_status, delivery_updated_at, delivery_error_code, delivered_at
+    ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)`).run(
+      requestId, input.source, now, now + LEAD_RETENTION_DAYS * DAY_MS, payload,
+      now, PERSONAL_DATA_CONSENT_VERSION, PERSONAL_DATA_CONSENT_URL,
+      documentHash, PERSONAL_DATA_CONSENT_SNAPSHOT, now,
+    );
+    return requestId;
+  });
 }
 
 export function markLeadDelivery(requestId: string, result: "sent" | LeadDeliveryFailure): void {

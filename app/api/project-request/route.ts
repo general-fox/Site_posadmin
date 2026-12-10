@@ -101,13 +101,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: validation.error, field: validation.field }, { status: 400 });
   }
 
-  const requestId = `PRJ-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString("hex").toUpperCase()}`;
-  if (validation.honeypot) return NextResponse.json({ ok: true, requestId });
+  if (validation.honeypot) {
+    const requestId = `PRJ-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString("hex").toUpperCase()}`;
+    return NextResponse.json({ ok: true, requestId });
+  }
 
   const { projectStage, task, contactMethod, contact, projectSelection } = validation.data;
+  let requestId: string;
   try {
-    storeAcceptedLead({
-      requestId,
+    requestId = storeAcceptedLead({
       source: projectSelection ? "automation-questionnaire" : "project-request",
       payload: { projectStage, task, contactMethod, contact, ...(projectSelection ? { projectSelection } : {}) },
     });

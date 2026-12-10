@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { Bot, InlineKeyboard, Keyboard, GrammyError, HttpError } from "grammy";
+import { nextRequestNumber } from "./request-number.js";
 
 const token = process.env.BOT_TOKEN;
 const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID
@@ -103,7 +104,6 @@ function contactKeyboard() {
     .requestContact("Поделиться номером")
     .text("Написать телефон")
     .row()
-    .text("Связаться в Telegram")
     .text("← Назад")
     .resized()
     .oneTime();
@@ -170,34 +170,25 @@ function normalizePhone(value) {
 async function contactReceived(ctx, session, contact) {
   session.contact = contact;
   session.step = "complete";
-  const requestId = `${String(Date.now()).slice(-6)}${Math.floor(
-    10 + Math.random() * 90,
-  )}`;
+  try {
+    if (!ADMIN_CHAT_ID) throw new Error("Missing admin chat");
 
-  const adminText =
-    `${ce(EMOJI.newRequest, "🆕")} <b>Новая заявка #${requestId}</b>\n\n` +
-    `<b>Вопрос:</b> ${escapeHtml(session.question)}\n\n` +
-    `<b>Контакт:</b> ${escapeHtml(session.contact)}\n` +
-    `<b>Предпочтительный способ связи:</b> ${escapeHtml(session.contactMethod || "Telegram")}\n` +
-    `<b>Telegram:</b> ${ctx.from.username ? `@${ctx.from.username}` : "—"}`;
+    // Keep the number issued to this lead if the visitor retries after a delivery error.
+    const requestId = (session.requestId ??= nextRequestNumber());
+    const adminText =
+      `${ce(EMOJI.newRequest, "🆕")} <b>Новая заявка #${requestId}</b>\n\n` +
+      `<b>Вопрос:</b> ${escapeHtml(session.question)}\n\n` +
+      `<b>Контакт:</b> ${escapeHtml(session.contact)}\n` +
+      `<b>Предпочтительный способ связи:</b> ${escapeHtml(session.contactMethod || "Telegram")}\n` +
+      `<b>Telegram:</b> ${ctx.from.username ? `@${ctx.from.username}` : "—"}`;
 
-  if (ADMIN_CHAT_ID) {
-    try {
-      await ctx.api.sendMessage(ADMIN_CHAT_ID, adminText, {
-        parse_mode: "HTML",
-        ...(ADMIN_TOPIC_ID === undefined ? {} : { message_thread_id: ADMIN_TOPIC_ID }),
-      });
-    } catch (error) {
-      logBotError("Не удалось зарегистрировать заявку", error);
-      session.step = "contact_choice";
-      await ctx.reply(
-        `${ce(EMOJI.warning, "⚠️")} Не удалось зарегистрировать заявку. Пожалуйста, попробуйте ещё раз.`,
-        { parse_mode: "HTML", reply_markup: contactKeyboard() },
-      );
-      return;
-    }
-  } else {
-    console.error("ADMIN_CHAT_ID не задан. Заявка не отправлена.");
+    await ctx.api.sendMessage(ADMIN_CHAT_ID, adminText, {
+      parse_mode: "HTML",
+      ...(ADMIN_TOPIC_ID === undefined ? {} : { message_thread_id: ADMIN_TOPIC_ID }),
+    });
+  } catch (error) {
+    if (!ADMIN_CHAT_ID) console.error("ADMIN_CHAT_ID не задан. Заявка не отправлена.");
+    else logBotError(session.requestId ? "Не удалось зарегистрировать заявку" : "Не удалось присвоить номер заявки", error);
     session.step = "contact_choice";
     await ctx.reply(
       `${ce(EMOJI.warning, "⚠️")} Не удалось зарегистрировать заявку. Пожалуйста, попробуйте ещё раз.`,
@@ -208,7 +199,7 @@ async function contactReceived(ctx, session, contact) {
 
   await ctx.reply(
     `${ce(EMOJI.confirm, "✅")} <b>Спасибо, ваша заявка зарегистрирована.</b>\n\n` +
-      `Номер заявки: <code>#${requestId}</code>\n\n` +
+      `Номер заявки: <code>#${session.requestId}</code>\n\n` +
       "Менеджер свяжется с вами в ближайшее время по будням " +
       "с 10:00 до 19:00.",
     {
@@ -415,20 +406,6 @@ bot.on("message:text", async (ctx) => {
           reply_markup: { remove_keyboard: true },
         },
       );
-      return;
-    }
-
-    if (text === "Связаться в Telegram") {
-      if (!ctx.from.username) {
-        await ctx.reply(
-          "В вашем профиле не указан username Telegram. " +
-            "Выберите другой способ связи.",
-          { reply_markup: contactKeyboard() },
-        );
-        return;
-      }
-
-      await contactReceived(ctx, session, `Telegram: @${ctx.from.username}`);
       return;
     }
 

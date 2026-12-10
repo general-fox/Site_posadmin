@@ -10,12 +10,23 @@ const canonicalOrigin = "https://posadmin.ru";
 const preview = process.argv.includes("--preview");
 const publicPaths = ["/", "/contacts", "/cookies", "/personal-data-consent", "/privacy"];
 const get = (path, options = {}) => fetch(new URL(path, origin), { signal: AbortSignal.timeout(60000), ...options });
-// A metadata-limited crawler gets the complete metadata in the document head.
-const getPage = (path) => get(path, { headers: { "user-agent": "Twitterbot" } });
+// Test ordinary HTML first: a crawler-specific UA can conceal streamed metadata.
+const browserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const getPage = (path, userAgent = browserUserAgent) => get(path, { headers: { "user-agent": userAgent } });
 const decode = (text) => text.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;/g, "'");
 const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map(([, key, value]) => [key, decode(value)]));
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map(([tag]) => attrs(tag));
 const meta = (html, key) => tags(html, "meta").find((tag) => tag.name === key || tag.property === key)?.content;
+const documentHead = (html) => html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+
+function assertFaviconLink(head, label) {
+  const icons = tags(head, "link").filter((tag) => tag.rel?.split(/\s+/).includes("icon"));
+  assert.ok(icons.some(({ href }) => {
+    if (!href) return false;
+    const icon = new URL(href, canonicalOrigin);
+    return icon.origin === canonicalOrigin && icon.pathname === "/favicon.ico" && !icon.search && !icon.hash;
+  }), `${label}: stable /favicon.ico link in raw head (other icon formats may coexist)`);
+}
 
 function sectionMarkup(html, id) {
   let start;
@@ -46,7 +57,8 @@ const pages = await Promise.all(publicPaths.map(async (path) => {
   const response = await getPage(path);
   assert.equal(response.status, 200, `${path}: HTTP 200`);
   const html = await response.text();
-  const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+  const head = documentHead(html);
+  assertFaviconLink(head, path);
   const canonical = tags(head, "link").filter((tag) => tag.rel === "canonical");
   assert.equal(canonical.length, 1, `${path}: one canonical`);
   assert.equal(new URL(canonical[0].href).href, url, `${path}: correct canonical`);
@@ -100,6 +112,21 @@ const pages = await Promise.all(publicPaths.map(async (path) => {
 }));
 assert.equal(new Set(pages.map(({ title }) => title)).size, pages.length, "unique titles");
 assert.equal(new Set(pages.map(({ description }) => description)).size, pages.length, "unique descriptions");
+
+const homepageHead = documentHead(pages.find(({ path }) => path === "/").html);
+const searchBotResponse = await getPage("/", "OAI-SearchBot");
+assert.equal(searchBotResponse.status, 200, "OAI-SearchBot: homepage HTTP 200");
+assert.equal(/\bnoindex\b/.test(searchBotResponse.headers.get("x-robots-tag") ?? ""), preview, "OAI-SearchBot: indexing header policy");
+const searchBotHead = documentHead(await searchBotResponse.text());
+assert.equal(searchBotHead.match(/<title>(.*?)<\/title>/s)?.[1], pages.find(({ path }) => path === "/").title, "OAI-SearchBot: same title in raw head");
+for (const name of ["description", "robots", "googlebot", "og:title", "og:description", "og:url", "og:image", "twitter:card"]) {
+  assert.ok(meta(searchBotHead, name), `OAI-SearchBot: ${name} present in raw head`);
+  assert.equal(meta(searchBotHead, name), meta(homepageHead, name), `OAI-SearchBot: ${name} matches browser metadata`);
+}
+const searchBotCanonical = tags(searchBotHead, "link").filter(({ rel }) => rel === "canonical");
+assert.equal(searchBotCanonical.length, 1, "OAI-SearchBot: one canonical in raw head");
+assert.equal(new URL(searchBotCanonical[0].href).href, `${canonicalOrigin}/`, "OAI-SearchBot: homepage canonical");
+assertFaviconLink(searchBotHead, "OAI-SearchBot");
 
 const pageAssets = new Map();
 for (const { html } of pages) {
@@ -185,7 +212,7 @@ for (const [path, destination] of Object.entries(legacyDestinations)) {
   assert.equal(response.headers.get("location"), destination, `${path}: relevant replacement section`);
 }
 const queryHtml = await (await getPage("/contacts?utm_source=seo-check")).text();
-assert.equal(tags(queryHtml, "link").find((tag) => tag.rel === "canonical")?.href, `${canonicalOrigin}/contacts`, "tracking query canonical");
+assert.equal(tags(documentHead(queryHtml), "link").find((tag) => tag.rel === "canonical")?.href, `${canonicalOrigin}/contacts`, "tracking query canonical in raw head");
 const redirect = await new Promise((resolve, reject) => {
   const transport = origin.protocol === "https:" ? https : http;
   const request = transport.get(new URL("/services?utm_source=seo-check", origin), { headers: { host: "www.posadmin.ru" } }, (response) => {
@@ -211,4 +238,19 @@ const bytes = new DataView(await image.arrayBuffer());
 assert.equal(bytes.getUint32(16), 1200, "OG width");
 assert.equal(bytes.getUint32(20), 630, "OG height");
 assert.equal((await get("/icon.svg")).status, 200, "site icon");
-console.log(`SEO checks passed (${preview ? "preview/noindex" : "indexable"}): ${pages.length} pages, metadata, SSR, structured data, internal links, robots, sitemap, redirects, 404, API headers, OG image.`);
+const favicon = await get("/favicon.ico");
+assert.equal(favicon.status, 200, "stable favicon is available");
+assert.match(favicon.headers.get("content-type") ?? "", /^image\/(?:x-icon|vnd\.microsoft\.icon)(?:;|$)/i, "favicon ICO content type");
+const faviconBytes = new DataView(await favicon.arrayBuffer());
+assert.ok(faviconBytes.byteLength >= 6, "favicon ICO header is complete");
+assert.equal(faviconBytes.getUint16(0, true), 0, "favicon ICO reserved header");
+assert.equal(faviconBytes.getUint16(2, true), 1, "favicon is an icon, not a cursor or HTML response");
+const iconCount = faviconBytes.getUint16(4, true);
+assert.ok(iconCount > 0 && faviconBytes.byteLength >= 6 + iconCount * 16, "favicon has a complete ICO image directory");
+for (let index = 0; index < iconCount; index += 1) {
+  const entry = 6 + index * 16;
+  const size = faviconBytes.getUint32(entry + 8, true);
+  const offset = faviconBytes.getUint32(entry + 12, true);
+  assert.ok(size > 0 && offset >= 6 + iconCount * 16 && offset + size <= faviconBytes.byteLength, `favicon image ${index + 1} is present`);
+}
+console.log(`SEO checks passed (${preview ? "preview/noindex" : "indexable"}): ${pages.length} pages, browser/OAI-SearchBot head metadata, SSR, structured data, internal links, robots, sitemap, redirects, 404, API headers, OG image, SVG/ICO icons.`);

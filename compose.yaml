@@ -22,7 +22,8 @@ services:
       YANDEX_SITE_VERIFICATION: ${YANDEX_SITE_VERIFICATION:-}
       NEXT_PUBLIC_YANDEX_METRIKA_ID: ${NEXT_PUBLIC_YANDEX_METRIKA_ID:-}
     ports:
-      - "127.0.0.1:${POSADMIN_WEB_PORT:-3000}:3000"
+      # Keep this binding so the external Nginx can reach the web service.
+      - "0.0.0.0:${POSADMIN_WEB_PORT:-3000}:3000"
     volumes:
       - data:/var/lib/posadmin
     healthcheck:
@@ -55,6 +56,9 @@ services:
       - ./bot/.env
     environment:
       NODE_ENV: production
+      BOT_DATA_DIR: /var/lib/posadmin-bot
+    volumes:
+      - bot_data:/var/lib/posadmin-bot
     init: true
     restart: unless-stopped
     stop_grace_period: 150s
@@ -73,3 +77,4 @@ services:
 
 volumes:
   data:
+  bot_data:

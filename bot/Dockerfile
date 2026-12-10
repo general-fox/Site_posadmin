@@ -2,14 +2,19 @@ FROM node:24-bookworm-slim
 
 WORKDIR /app
 
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    BOT_DATA_DIR=/var/lib/posadmin-bot
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
-# The bot only imports its installed packages; no local media files are read.
 # Environment values arrive at runtime and must never be copied into an image.
-COPY index.js ./
+COPY index.js request-number.js ./
+
+# Docker initializes the named volume from this writable, private directory.
+RUN mkdir -p /var/lib/posadmin-bot \
+    && chown node:node /var/lib/posadmin-bot \
+    && chmod 0700 /var/lib/posadmin-bot
 
 USER node
 

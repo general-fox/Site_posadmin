@@ -9,7 +9,10 @@ User=posadmin-bot
 Group=posadmin-bot
 WorkingDirectory=/opt/posadmin/bot
 Environment=NODE_ENV=production
+Environment=BOT_DATA_DIR=/var/lib/posadmin-bot
 EnvironmentFile=/etc/posadmin-bot.env
+StateDirectory=posadmin-bot
+StateDirectoryMode=0700
 ExecStart=/usr/bin/node /opt/posadmin/bot/index.js
 Restart=on-failure
 RestartSec=10s

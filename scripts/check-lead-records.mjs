@@ -47,8 +47,8 @@ function load(relativePath) {
       getTelegramLeadConfig: () => configurationAvailable ? defaultConfig : null,
       getTelegramCallbackConfig: () => configurationAvailable ? managerConfig : null,
       deliverTelegramLead: async (config, message) => {
-        const requestId = message.match(/(?:WEB|PRJ)-[A-Z0-9]+-[A-Z0-9]+/)?.[0];
-        assert.ok(requestId, "the existing Telegram message includes its request ID");
+        const requestId = message.match(/WEB-\d{2}\.\d{2}\.\d{4}-\d{2,}/)?.[0];
+        assert.ok(requestId, "the Telegram message includes its persisted, dated website ID");
         const persisted = db.prepare("SELECT * FROM lead_records WHERE request_id = ?").get(requestId);
         assert.ok(persisted, "primary local record exists before external delivery");
         assert.equal(persisted.delivery_status, "pending");
@@ -76,8 +76,8 @@ function load(relativePath) {
 
 const privacy = load("lib/privacy-config.ts");
 const consentSnapshot = load("lib/legal-content.ts").PERSONAL_DATA_CONSENT_SNAPSHOT;
-const records = load("lib/lead-records.ts");
-const db = load("lib/admin-db.ts").getAdminDatabase();
+let records = load("lib/lead-records.ts");
+let db = load("lib/admin-db.ts").getAdminDatabase();
 records.purgeExpiredLeadRecords();
 const callback = load("app/api/callback/route.ts");
 const project = load("app/api/project-request/route.ts");
@@ -88,6 +88,7 @@ const routes = [
 ];
 const count = () => db.prepare("SELECT COUNT(*) AS count FROM lead_records").get().count;
 const latest = () => db.prepare("SELECT * FROM lead_records ORDER BY received_at DESC, rowid DESC LIMIT 1").get();
+const sequence = (requestId) => Number(requestId.slice(requestId.lastIndexOf("-") + 1));
 const post = (route, body = route.body) => {
   clock += 1000;
   return route.handler(new Request(`https://posadmin.ru/api/${route.name}`, {
@@ -105,13 +106,29 @@ const assertEvidence = (record) => {
   assert.equal(record.consent_document_sha256, createHash("sha256").update(consentSnapshot).digest("hex"));
 };
 
-test("lead consent evidence, local-first delivery and bounded retention", async (t) => {
+test("dated website IDs, lead consent evidence, local-first delivery and bounded retention", async (t) => {
   try {
+    await t.test("callback, project and questionnaire share the same Moscow-day sequence", async () => {
+      const projectSelection = load("lib/project-scope.ts").getDefaultProjectSelection("quick-service");
+      for (const [route, body, expectedId] of [
+        [routes[0], routes[0].body, "WEB-03.12.2026-01"],
+        [routes[1], routes[1].body, "WEB-03.12.2026-02"],
+        [routes[1], { ...routes[1].body, projectSelection }, "WEB-03.12.2026-03"],
+      ]) {
+        const response = await post(route, body);
+        assert.equal(response.status, 200);
+        assert.equal((await response.json()).requestId, expectedId);
+        assert.equal(deliveries.at(-1).requestId, expectedId);
+        assert.equal(latest().request_id, expectedId);
+      }
+    });
+
     for (const route of routes) {
       await t.test(`${route.name}: current explicit consent persists normalized data before delivery`, async () => {
         const response = await post(route, { ...route.body, unknownPrivateField: "must-not-be-saved" });
         assert.equal(response.status, 200);
         const { requestId } = await response.json();
+        assert.match(requestId, /^WEB-03\.12\.2026-\d{2,}$/);
         const record = db.prepare("SELECT * FROM lead_records WHERE request_id = ?").get(requestId);
         assertEvidence(record);
         assert.equal(record.source, route.source);
@@ -130,15 +147,24 @@ test("lead consent evidence, local-first delivery and bounded retention", async 
       await t.test(`${route.name}: invalid consent/version and honeypots never persist or deliver`, async () => {
         const before = count();
         const outbound = deliveries.length;
+        const previousNumber = sequence(latest().request_id);
         for (const version of [undefined, null, "2026-12-03", "2026-12-07", 20261203, {}, `${privacy.PERSONAL_DATA_CONSENT_VERSION} `]) {
           assert.equal((await post(route, { ...route.body, personalDataConsentVersion: version })).status, 400);
         }
         for (const accepted of [undefined, false, "true", 1]) {
           assert.equal((await post(route, { ...route.body, personalDataConsent: accepted })).status, 400);
         }
-        assert.equal((await post(route, { ...route.body, website: "bot.example" })).status, 200);
+        const honeypot = await post(route, { ...route.body, website: "bot.example" });
+        assert.equal(honeypot.status, 200);
+        const honeypotResult = await honeypot.json();
+        assert.equal(honeypotResult.ok, true);
+        if (route.name === "project-request") assert.match(honeypotResult.requestId, /^PRJ-/);
+        else assert.equal(honeypotResult.requestId, undefined);
         assert.equal(count(), before);
         assert.equal(deliveries.length, outbound);
+        const accepted = await post(route);
+        assert.equal(accepted.status, 200);
+        assert.equal(sequence((await accepted.json()).requestId), previousNumber + 1);
       });
 
       await t.test(`${route.name}: Telegram failure retains the consent record and a fixed error code`, async () => {
@@ -165,11 +191,15 @@ test("lead consent evidence, local-first delivery and bounded retention", async 
       await t.test(`${route.name}: persistence failure stops external delivery`, async () => {
         const before = count();
         const outbound = deliveries.length;
+        const previousNumber = sequence(latest().request_id);
         db.exec("CREATE TEMP TRIGGER fail_lead_insert BEFORE INSERT ON lead_records BEGIN SELECT RAISE(FAIL, 'sensitive-db-error'); END");
         try { assert.equal((await post(route)).status, 503); }
         finally { db.exec("DROP TRIGGER fail_lead_insert"); }
         assert.equal(count(), before);
         assert.equal(deliveries.length, outbound);
+        const accepted = await post(route);
+        assert.equal(accepted.status, 200);
+        assert.equal(sequence((await accepted.json()).requestId), previousNumber + 1, "failed INSERT rolls back its sequence allocation");
       });
 
       await t.test(`${route.name}: an audit update failure never asks to resend an already delivered request`, async () => {
@@ -192,12 +222,55 @@ test("lead consent evidence, local-first delivery and bounded retention", async 
       assert.equal(deliveries.at(-1).config.messageThreadId, 23);
     });
 
-    await t.test("an existing record ID cannot overwrite its accepted snapshot or data", () => {
+    await t.test("new allocations preserve existing consent evidence and completed delivery state", () => {
       const record = latest();
-      assert.throws(() => records.storeAcceptedLead({ requestId: record.request_id, source: "callback", payload: { phone: "+70000000000" } }));
-      assert.deepEqual(latest(), record);
+      const requestId = records.storeAcceptedLead({ source: "callback", payload: { phone: "+70000000000" } });
+      assert.notEqual(requestId, record.request_id);
+      assert.equal(sequence(requestId), sequence(record.request_id) + 1);
+      assert.deepEqual(db.prepare("SELECT * FROM lead_records WHERE request_id = ?").get(record.request_id), record);
       assert.throws(() => records.markLeadDelivery(record.request_id, "telegram_delivery_failed"));
-      assert.equal(latest().delivery_status, "sent");
+      assert.equal(db.prepare("SELECT delivery_status FROM lead_records WHERE request_id = ?").get(record.request_id).delivery_status, "sent");
+    });
+
+    await t.test("the sequence resets at Moscow midnight while UTC is still on the previous date", async () => {
+      clock = Date.UTC(2026, 11, 3, 20, 59, 58);
+      const beforeMidnight = await post(routes[0]);
+      assert.equal(beforeMidnight.status, 200);
+      assert.match((await beforeMidnight.json()).requestId, /^WEB-03\.12\.2026-\d{2,}$/);
+      const midnight = await post(routes[1]);
+      assert.equal(midnight.status, 200);
+      assert.equal((await midnight.json()).requestId, "WEB-04.12.2026-01");
+      assert.equal(deliveries.at(-1).requestId, "WEB-04.12.2026-01");
+    });
+
+    await t.test("a reopened database preserves sequence and legacy WEB/PRJ records unchanged", () => {
+      const sample = latest();
+      const legacyRows = ["WEB-LEGACY-42", "PRJ-LEGACY-43"].map((requestId) => {
+        const row = { ...sample, request_id: requestId };
+        const columns = Object.keys(row);
+        db.prepare(`INSERT INTO lead_records (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`).run(...Object.values(row));
+        return db.prepare("SELECT * FROM lead_records WHERE request_id = ?").get(requestId);
+      });
+      db.close();
+      delete isolatedGlobal.posadminDatabase;
+      modules.clear();
+      records = load("lib/lead-records.ts");
+      db = load("lib/admin-db.ts").getAdminDatabase();
+      clock += 1000;
+      assert.equal(records.storeAcceptedLead({ source: "callback", payload: { phone: "+70000000000" } }), "WEB-04.12.2026-02");
+      for (const legacy of legacyRows) assert.deepEqual(db.prepare("SELECT * FROM lead_records WHERE request_id = ?").get(legacy.request_id), legacy);
+    });
+
+    await t.test("the daily counter continues beyond 99 without truncating or reusing identifiers", () => {
+      const allocated = [];
+      for (let number = 3; number <= 101; number += 1) {
+        const source = number % 2 ? "callback" : "project-request";
+        const requestId = records.storeAcceptedLead({ source, payload: { contact: "offline@example.test" } });
+        assert.equal(requestId, `WEB-04.12.2026-${String(number).padStart(2, "0")}`);
+        allocated.push(requestId);
+      }
+      assert.equal(new Set(allocated).size, allocated.length);
+      assert.deepEqual(allocated.slice(-3), ["WEB-04.12.2026-99", "WEB-04.12.2026-100", "WEB-04.12.2026-101"]);
     });
 
     await t.test("expired leads and consent evidence are purged at the exact boundary, including on the next store", () => {
@@ -205,9 +278,9 @@ test("lead consent evidence, local-first delivery and bounded retention", async 
       clock = target.expires_at - 1;
       records.purgeExpiredLeadRecords();
       assert.ok(db.prepare("SELECT request_id FROM lead_records WHERE request_id = ?").get(target.request_id));
-      records.storeAcceptedLead({ requestId: "PRJ-RETENTION-NEW", source: "project-request", payload: { contact: "new@example.test" } });
+      records.storeAcceptedLead({ source: "project-request", payload: { contact: "new@example.test" } });
       clock += 1;
-      records.storeAcceptedLead({ requestId: "PRJ-RETENTION-LATER", source: "project-request", payload: { contact: "later@example.test" } });
+      records.storeAcceptedLead({ source: "project-request", payload: { contact: "later@example.test" } });
       assert.equal(db.prepare("SELECT * FROM lead_records WHERE request_id = ?").get(target.request_id), undefined);
       assert.equal(count(), 2);
       clock += privacy.LEAD_RETENTION_DAYS * 86400000;

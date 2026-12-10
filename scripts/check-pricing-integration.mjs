@@ -25,7 +25,7 @@ function load(relativePath) {
   const code = ts.transpileModule(readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const resolve = (id) => {
     // Lead persistence has dedicated real-SQLite coverage in check-lead-records.mjs.
-    if (id === "@/lib/lead-records") return { storeAcceptedLead() {}, markLeadDelivery() {} };
+    if (id === "@/lib/lead-records") return { storeAcceptedLead: () => "WEB-08.12.2026-01", markLeadDelivery() {} };
     if (id === "server-only") return {};
     if (id === "@/lib/pricing-store") return { getPricingSnapshot: () => structuredClone(snapshot) };
     if (id === "@/lib/rkeeper-pdf") return {

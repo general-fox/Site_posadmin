@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url);
 const cache = new Map();
 const deliveries = [];
 const deliveryConfigs = [];
+const storedRequestId = "WEB-08.12.2026-01";
 let deliveryFails = false;
 let configurationAvailable = true;
 let managerTopicAvailable = true;
@@ -29,7 +30,7 @@ function load(relativePath) {
   }).outputText;
   const resolve = (id) => {
     // Persistence is covered against a real temporary SQLite DB by check-lead-records.mjs.
-    if (id === "@/lib/lead-records") return { storeAcceptedLead() {}, markLeadDelivery() {} };
+    if (id === "@/lib/lead-records") return { storeAcceptedLead: () => storedRequestId, markLeadDelivery() {} };
     if (id === "@/lib/project-request") return load("lib/project-request.ts");
     if (id === "@/lib/telegram-leads") return {
       getTelegramLeadConfig: () => configurationAvailable
@@ -214,13 +215,14 @@ test("the route accepts optional-task requests and confirms only stubbed success
   assert.equal(response.status, 200);
   const result = await response.json();
   assert.equal(result.ok, true);
-  assert.match(result.requestId, /^PRJ-/);
+  assert.equal(result.requestId, storedRequestId);
   assert.equal(deliveries.length, count + 1);
   assert.equal(deliveryConfigs.at(-1).chatId, defaultConfig.chatId);
   assert.equal(deliveryConfigs.at(-1).messageThreadId, undefined);
   assert.match(deliveries.at(-1), /Не указана — уточнить при связи/);
   assert.match(deliveries.at(-1), /\+79991234567/);
   assert.match(deliveries.at(-1), /Новый проект \/ открытие/);
+  assert.ok(deliveries.at(-1).includes(storedRequestId));
 });
 
 test("the automation questionnaire sends chosen services and contact to the manager without prices", async () => {
@@ -240,7 +242,7 @@ test("the automation questionnaire sends chosen services and contact to the mana
     const count = deliveries.length;
     const response = await post(body);
     assert.equal(response.status, 200);
-    assert.match((await response.json()).requestId, /^PRJ-/);
+    assert.equal((await response.json()).requestId, storedRequestId);
     assert.equal(deliveries.length, count + 1);
     assert.deepEqual(deliveryConfigs.at(-1), managerConfig);
     const message = deliveries.at(-1);
